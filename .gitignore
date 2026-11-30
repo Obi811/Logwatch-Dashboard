@@ -8,3 +8,7 @@ data/uploads/
 .pytest_cache/
 .admin_credentials.txt
 Obi811_zugangsdaten.txt
+
+# Deploy-Artefakte
+dist/
+deploy/.generated/
