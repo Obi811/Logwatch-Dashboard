@@ -1,0 +1,52 @@
+name: Release-Archiv
+
+# Baut aus dem Repo ein installierbares Deploy-Archiv (tar.gz) und hängt es an
+# ein GitHub-Release an. Ausgelöst durch das Pushen eines Tags "v*" oder manuell
+# über "Run workflow" (workflow_dispatch). Die bestehenden CI-Checks (Tests,
+# Doku-Check, Security-Audit) bleiben unberührt.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Deploy-Archiv bauen
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x deploy/package.sh
+          # Bei Tag-Push aus dem Tag bauen, sonst aus HEAD.
+          REF="${GITHUB_REF_NAME:-HEAD}"
+          if [ "${GITHUB_REF_TYPE:-}" != "tag" ]; then REF="HEAD"; fi
+          deploy/package.sh "${REF}"
+          ARCHIVE="$(ls dist/logwatch-dashboard-*.tar.gz | head -n1)"
+          echo "archive=${ARCHIVE}" >> "${GITHUB_OUTPUT}"
+          echo "Gebautes Archiv: ${ARCHIVE}"
+
+      - name: Release anlegen/aktualisieren und Archiv anhängen
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.build.outputs.archive }}
+          generate_release_notes: true
+
+      - name: Archiv als Build-Artefakt (bei manuellem Lauf)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: logwatch-dashboard-deploy
+          path: ${{ steps.build.outputs.archive }}

@@ -263,7 +263,11 @@ logwatch-dashboard/
 │  ├─ version_check.py   # Update-Hinweis (GitHub-Release-Prüfung, gecacht)
 │  ├─ templates/         # Jinja2-Templates (deutsch)
 │  └─ static/style.css
-├─ deploy/
+├─ deploy/               # Deploypaket (Installer, Packaging, Vorlagen, Guide)
+│  ├─ install.sh                   # idempotenter Installer/Updater
+│  ├─ package.sh                   # baut dist/logwatch-dashboard-<version>.tar.gz
+│  ├─ .env.example                 # Vorlage aller Env-Variablen
+│  ├─ README.md                    # deutsche Deployment-Anleitung
 │  ├─ logwatch-dashboard.service   # systemd-Unit (Web-Dienst)
 │  ├─ logwatch-dash.conf           # nginx-vhost
 │  ├─ logwatch-digests.service     # systemd-oneshot (Sammelbericht-Versand)
@@ -345,6 +349,26 @@ nicht berührt.
 
 Die App läuft auf `127.0.0.1:8070`; nginx terminiert die öffentliche HTTPS-URL und
 reicht sie als Plain-HTTP weiter. Der echte Public-Host kommt über `X-Original-Host`.
+
+### Deploypaket für eigene Server
+
+Für die Installation auf einem **frischen Linux-Server mit SSH** (systemd + nginx
++ PostgreSQL) gibt es ein vollständiges, wiederverwendbares Paket unter
+[`deploy/`](deploy/README.md):
+
+- `deploy/install.sh` – idempotenter Installer/Updater (venv, Requirements,
+  idempotente DB-Init ohne Datenverlust, systemd-Units, nginx-vhost, Healthcheck),
+  konfigurierbar über `PROJECT_DIR`, `SERVICE_USER`, `APP_PORT`, `SERVER_NAME`,
+  `PROXY_HOST_HEADER`.
+- `deploy/package.sh` – baut ein sauberes Archiv
+  `dist/logwatch-dashboard-<version>.tar.gz`.
+- `deploy/.env.example` – Vorlage mit allen Env-Variablen.
+- `deploy/README.md` – deutsche Schritt-für-Schritt-Anleitung.
+
+Das installierbare Archiv wird zusätzlich automatisch von der GitHub-Action
+**„Release-Archiv"** (`.github/workflows/release.yml`) gebaut und bei jedem Tag
+`v*` an das zugehörige GitHub-Release angehängt. Details in
+[`deploy/README.md`](deploy/README.md).
 
 ## API für Apps (REST, `/api/v1`)
 

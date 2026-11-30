@@ -38,6 +38,7 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 
 ## ✅ Erledigt
 
+- [x] Deploypaket + Install-Guide (`deploy/install.sh`, `deploy/package.sh`, `deploy/.env.example`, `deploy/README.md`) + GitHub-Action `release.yml` (Deploy-Archiv als Release-Asset)
 - [x] Interner Login (bcrypt, Session-Cookie)
 - [x] Upload-API (Token-geschützt) + Healthcheck
 - [x] Maschinenübersicht, Fehler-Historie, Detailansicht, Logdatei-Download

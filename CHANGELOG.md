@@ -8,6 +8,28 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 
 ## [Unveröffentlicht]
 ### Hinzugefügt
+- **Deploypaket + automatisches Release-Archiv:** Unter `deploy/` liegt nun ein
+  vollständiges, wiederverwendbares Installationspaket für einen frischen
+  Linux-Server (systemd + nginx + PostgreSQL).
+  - **`deploy/install.sh`:** idempotenter Installer/Updater – legt das venv an,
+    installiert Requirements, führt die (nicht löschende) DB-Initialisierung aus,
+    verlinkt systemd-Units und nginx-vhost, aktiviert Dienst + Digest-Timer und
+    prüft die Erreichbarkeit. Konfigurierbar über Variablen am Kopf bzw. per
+    Umgebungsvariablen (`PROJECT_DIR`, `SERVICE_USER`, `APP_PORT`, `SERVER_NAME`,
+    `PROXY_HOST_HEADER`). Bei abweichender Konfiguration werden angepasste Unit-/
+    vhost-Dateien unter `deploy/.generated/` erzeugt und verlinkt.
+  - **`deploy/package.sh`:** erzeugt ein sauberes Archiv
+    `dist/logwatch-dashboard-<version>.tar.gz` via `git archive` (ohne venv, .git,
+    `__pycache__`, `.env`, Zugangsdaten, `.abacus.donotdelete`, Tests – via
+    `.gitattributes export-ignore`).
+  - **`deploy/.env.example`:** alle vom Code gelesenen Env-Variablen mit
+    Platzhaltern und Kommentaren (keine echten Secrets).
+  - **`deploy/README.md`:** deutsche Schritt-für-Schritt-Deployment-Anleitung
+    (Voraussetzungen, `.env`, DB, `install.sh`, Prüfen, Domain/TLS, Update).
+  - **GitHub-Action `release.yml`:** baut bei Tag `v*` oder manuell das
+    Deploy-Archiv und hängt es an das GitHub-Release an (bzw. lädt es bei
+    manuellem Lauf als Artefakt hoch). Die bestehenden CI-Checks (Tests,
+    Doku-Check, Security-Audit) bleiben unverändert.
 - **Fehlercode-Katalog (admin-pflegbar) + zentrale Benachrichtigungssteuerung:**
   Alle bekannten Maschinen-Fehlercodes (Format `S-FFFF-N`) sind nun zentral im
   Dashboard hinterlegt; der Admin legt je Code fest, ob das Dashboard bei genau
