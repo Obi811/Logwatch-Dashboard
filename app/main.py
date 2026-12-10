@@ -35,6 +35,7 @@ from .db import SessionLocal, get_db
 from .deletion import hard_delete_customer
 from . import anonymize
 from . import export_data
+from .login_guard import LoginRateLimiter, audit_login, client_key
 from . import mailer
 from .models import (
     DIGEST_INTERVALS, DIGEST_NONE, ROLE_ADMIN, ROLE_KUNDE, ROLE_USER, ROLES,
@@ -66,6 +67,9 @@ app.add_middleware(
     # (cPanel/Produktiv) via SESSION_COOKIE_SECURE=1 aktivieren; Default aus,
     # damit lokaler/HTTP-Zugriff (z.B. VM-Healthcheck) weiter funktioniert.
     https_only=_settings.session_cookie_secure,
+    # SameSite-Attribut (CSRF-Abschwächung), konfigurierbar über
+    # SESSION_COOKIE_SAMESITE (Standard "lax").
+    same_site=_settings.session_cookie_samesite,
 )
 
 # CORS für die App-/REST-API: erlaubt Zugriff aus einer mobilen App o.ä. von einer
@@ -95,6 +99,13 @@ app.include_router(api_router)
 
 templates = Jinja2Templates(directory=os.path.join(_BASE_DIR, "templates"))
 app.mount("/static", StaticFiles(directory=os.path.join(_BASE_DIR, "static")), name="static")
+
+# Login-Härtung: prozessinterner Rate-Limiter (Brute-Force-Schutz). Mit
+# LOGIN_MAX_ATTEMPTS=0 deaktiviert (bisheriges Verhalten).
+_login_limiter = LoginRateLimiter(
+    max_attempts=_settings.login_max_attempts,
+    lockout_seconds=_settings.login_lockout_seconds,
+)
 
 
 # ----------------------------------------------------------------------------
@@ -294,10 +305,37 @@ def login_submit(
     password: str = Form(...),
     db: Session = Depends(get_db),
 ):
+    client_ip = request.client.host if request.client else None
+    key = client_key(client_ip, username)
+
+    # 1) Brute-Force-Sperre prüfen (sofern aktiviert).
+    allowed, retry_after = _login_limiter.check(key)
+    if not allowed:
+        minutes = max(1, retry_after // 60)
+        audit_login(username, client_ip, success=False, reason="gesperrt",
+                    audit_log_path=_settings.login_audit_log)
+        return templates.TemplateResponse(
+            request,
+            "login.html",
+            {"request": request,
+             "error": "Zu viele Fehlversuche. Bitte versuchen Sie es in etwa "
+                      f"{minutes} Minute(n) erneut."},
+            status_code=429,
+            headers={"Retry-After": str(retry_after)},
+        )
+
     user = db.scalar(select(User).where(User.username == username))
     if user and verify_password(password, user.password_hash):
+        _login_limiter.register_success(key)
+        audit_login(username, client_ip, success=True,
+                    audit_log_path=_settings.login_audit_log)
         login_user(request, user.username)
         return RedirectResponse("/", status_code=303)
+
+    # 2) Fehlversuch verbuchen + protokollieren.
+    _login_limiter.register_failure(key)
+    audit_login(username, client_ip, success=False, reason="falsche-daten",
+                audit_log_path=_settings.login_audit_log)
     return templates.TemplateResponse(
         request,
         "login.html",

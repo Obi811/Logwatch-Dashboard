@@ -338,6 +338,29 @@ python -m app.anonymize_reports --pseudonymize-hardware  # zusätzlich Hardware-
 Als Salz dient der `SECRET_KEY`, damit Pseudonyme stabil, aber ohne Kenntnis des
 Schlüssels nicht rückführbar sind.
 
+## Login-Härtung (Sicherheit)
+
+Zur **Sicherheit der Verarbeitung** (Art. 32 DSGVO) ist der Login gegen
+automatisiertes Durchprobieren (Brute-Force) abgesichert. Die Logik liegt in
+`app/login_guard.py` und ist vollständig über Umgebungsvariablen konfigurierbar –
+die bestehende Authentifizierung bleibt unverändert.
+
+- **Rate-Limiting / Sperre:** Nach `LOGIN_MAX_ATTEMPTS` Fehlversuchen (Standard
+  `5`, gezählt je Kombination aus Client-IP und Benutzername) wird der Login für
+  `LOGIN_LOCKOUT_SECONDS` (Standard `300` Sekunden) gesperrt. Während der Sperre
+  antwortet `/login` mit HTTP `429` und einem `Retry-After`-Header; ein
+  erfolgreicher Login setzt den Zähler zurück. Mit `LOGIN_MAX_ATTEMPTS=0` lässt
+  sich die Sperre vollständig deaktivieren (bisheriges Verhalten). Der Zähler wird
+  prozessintern gehalten – für ein Mehr-Worker-/Mehr-Instanz-Setup wäre ein
+  geteilter Speicher (z.B. Redis) zu ergänzen.
+- **SameSite-Cookie:** Das Session-Cookie erhält über `SESSION_COOKIE_SAMESITE`
+  (Standard `lax`, erlaubt `lax`/`strict`/`none`) ein `SameSite`-Attribut zur
+  Abschwächung von CSRF. `none` ergibt nur zusammen mit `SESSION_COOKIE_SECURE=1`
+  (HTTPS) Sinn.
+- **Audit-Log (optional):** Ist `LOGIN_AUDIT_LOG` auf einen Dateipfad gesetzt,
+  werden erfolgreiche und fehlgeschlagene Anmeldungen (Benutzername, IP, Grund)
+  zusätzlich in diese Datei protokolliert. Leer (Standard) = nur Standard-Logger.
+
 ## Projektstruktur
 
 ```
@@ -393,6 +416,10 @@ Siehe `.env.example`. Die echte `.env` wird **nicht** eingecheckt.
 | `PUBLIC_HOST` | (optional) öffentlicher Host, nur für Links/Logs. |
 | `ALLOWED_HOSTS` | (optional) Erlaubte Host-Header (Schutz gegen Host-Header-Spoofing), komma-separiert. Standard `*` (alle). Produktiv eng setzen, z.B. `logwatch.obitron.de,www.logwatch.obitron.de`. |
 | `SESSION_COOKIE_SECURE` | (optional) Session-Cookie nur über HTTPS senden (`1`/`0`, Standard `0`). Hinter HTTPS (cPanel/Produktiv) auf `1` setzen. HTTPS wird über die Proxy-Header (`X-Forwarded-Proto`) erkannt. |
+| `SESSION_COOKIE_SAMESITE` | (optional) `SameSite`-Attribut des Session-Cookies (`lax` (Standard), `strict`, `none`) zur CSRF-Abschwächung. Ungültige Werte fallen auf `lax` zurück. `none` erfordert zusätzlich `SESSION_COOKIE_SECURE=1`. Siehe Abschnitt „Login-Härtung (Sicherheit)". |
+| `LOGIN_MAX_ATTEMPTS` | (optional) Max. Login-Fehlversuche je Client-IP + Benutzername vor der Sperre. Standard `5`. `0` = **deaktiviert** (bisheriges Verhalten, keine Sperre). |
+| `LOGIN_LOCKOUT_SECONDS` | (optional) Sperrdauer in Sekunden nach Erreichen von `LOGIN_MAX_ATTEMPTS`. Standard `300`. |
+| `LOGIN_AUDIT_LOG` | (optional) Dateipfad für ein einfaches Login-Audit-Log (erfolgreiche/fehlgeschlagene Anmeldungen). Leer (Standard) = nur Standard-Logger, keine separate Datei. |
 | `UPLOAD_DIR` | (optional) Verzeichnis für Logdateien (Standard `data/uploads`). |
 | `ERROR_REPORT_RETENTION_DAYS` | (optional) Aufbewahrungsfrist für Fehlerberichte in Tagen (DSGVO-Löschkonzept). Standard `0` = **unbegrenzt/deaktiviert** (es wird nichts automatisch gelöscht). Werte > 0 aktivieren die automatische Löschung von Fehlerberichten (samt Logdateien und Kommentaren), die älter als die Frist sind. Siehe Abschnitt „Automatische Löschung alter Fehlerberichte". |
 | `ANONYMIZE_ON_IMPORT` | (optional) DSGVO-Datenminimierung beim Logimport. Standard `0` = **aus** (Rohdaten werden gespeichert, bisheriges Verhalten). `1`/`true` bereinigt eingehende Fehlerzeilen (Benutzernamen/Pfade, IP, E-Mail) und pseudonymisiert Hostnamen vor dem Speichern. Siehe Abschnitt „Daten-Anonymisierung". |
