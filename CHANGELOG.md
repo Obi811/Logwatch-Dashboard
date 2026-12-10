@@ -7,6 +7,8 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
+
+## [0.5.0] – 2026-12-10
 ### Hinzugefügt
 - **TeamViewer-ID je Maschine:** Neues Feld `teamviewer_id` am Modell `Machine`
   (maschinenweit, getrennt von der je Hardware gemeldeten TeamViewer-ID im
