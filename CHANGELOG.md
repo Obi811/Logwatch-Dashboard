@@ -32,6 +32,11 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
   (alle betroffenen Werkzeuge) an den Kunden gesendet. Der Versand ist
   „best effort" und bricht den Upload nie ab.
 
+### Geändert
+- Versionskennung der `style.css` angehoben (`?v=20261210a`), damit die neue
+  Hervorhebung überschrittener Werkzeug-Zeilen nicht durch zwischengespeichertes
+  CSS verdeckt wird.
+
 ## [0.3.0] – 2026-12-10
 ### Hinzugefügt
 - **DSGVO – Login-Härtung (Sicherheit der Verarbeitung, Art. 32):** Neues Modul
