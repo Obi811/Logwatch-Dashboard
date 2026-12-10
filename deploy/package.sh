@@ -42,5 +42,8 @@ git archive --format=tar.gz --prefix="${NAME}/" -o "${OUT_FILE}" "${REF}"
 
 echo "==> Fertig: ${OUT_FILE}"
 echo "    Inhalt (Auszug):"
-tar -tzf "${OUT_FILE}" | head -n 30
+# Hinweis: Unter `set -o pipefail` würde `tar ... | head` scheitern, sobald
+# `head` die Pipe vorzeitig schließt (tar: write error / SIGPIPE). Deshalb die
+# reine Vorschau-Ausgabe von pipefail entkoppeln (|| true).
+tar -tzf "${OUT_FILE}" | head -n 30 || true
 echo "    Gesamtzahl Einträge: $(tar -tzf "${OUT_FILE}" | wc -l)"
