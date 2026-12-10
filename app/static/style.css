@@ -98,6 +98,8 @@ table.kv tr:last-child th, table.kv tr:last-child td { border-bottom: none; }
 .alert { padding: .8rem 1rem; border-radius: 8px; margin: 1rem 0; }
 .alert.error { background: #fee2e2; color: #991b1b; }
 .alert.danger { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+/* Hervorhebung einer Tabellenzeile bei Werkzeug-Laufzeitüberschreitung. */
+table.grid tr.row-danger td { background: #fef2f2; color: #991b1b; font-weight: 600; }
 
 /* Login */
 .login-wrap { min-height: 80vh; display: flex; align-items: center; justify-content: center; }

@@ -7,6 +7,30 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
+### Hinzugefügt
+- **Werkzeug-Laufzeiten (CNC):** Neue Tabelle `tool_runtimes` (Modell
+  `ToolRuntime`) erfasst je Maschine und Werkzeug-Nummer (Abschnittsindex der
+  `ToolProperties.INI`, 0..128) die Ist- und Max-Laufzeit (in Sekunden), den
+  Werkzeugtyp, die durchschnittliche Zeit pro Einheit und den Durchmesser.
+  Eindeutigkeit über (`machine_id`, `tool_no`) – Uploads aktualisieren je
+  Werkzeug per **UPSERT**. Typen sind DB-neutral (SQLite/PostgreSQL/MySQL).
+- **Neuer Upload-Endpunkt `POST /api/v1/tool-runtimes`** (Token-geschützt per
+  `X-Upload-Token`, **KEIN Login** – identisch zum Report-Upload). Erwartet ein
+  JSON mit `machine_id` und einer Liste `tools`
+  (`tool_no`, `type`, `act_runtime_s`, `max_runtime_s`, `avg_time_per_unit_s`,
+  `diameter`). Fehlende optionale Felder sind unkritisch. Antwort ist eine kurze
+  Zusammenfassung (`stored`, Liste der überschrittenen `overruns`).
+- **Anzeige „Werkzeug-Laufzeiten"** auf der Maschinen-Detailseite
+  (`/machines/{id}`): Tabelle nach Werkzeug-Nr. sortiert mit Typ, Laufzeit und
+  Max-Laufzeit (jeweils als `HH:MM:SS`), Auslastung in % sowie ⚠️-Markierung und
+  Hervorhebung überschrittener Zeilen. Dazu der Zeitpunkt der letzten
+  Aktualisierung. Ohne Daten erscheint „Noch keine Laufzeitdaten übertragen.".
+- **Optionale E-Mail-Benachrichtigung bei Laufzeitüberschreitung:** Neues
+  Maschinen-Flag `notify_tool_runtime` (Standard **aus**) mit Umschalter auf der
+  Detailseite (nur Admin). Ist es aktiv, SMTP konfiguriert und die Maschine einem
+  Kunden zugeordnet, wird bei einem Upload mit Überschreitung **eine** Sammel-Mail
+  (alle betroffenen Werkzeuge) an den Kunden gesendet. Der Versand ist
+  „best effort" und bricht den Upload nie ab.
 
 ## [0.3.0] – 2026-12-10
 ### Hinzugefügt

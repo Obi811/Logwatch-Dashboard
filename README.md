@@ -639,6 +639,63 @@ Serverseitiges Verhalten: Maschine upsert (aktualisiert `last_seen`, setzt `comp
 falls mitgegeben) → Hardware-Fingerprint upsert (eindeutig `machine_id+hardware_id`)
 → Logdatei unter `data/uploads/` ablegen (eindeutiger Name) → Fehlerbericht anlegen.
 
+## Werkzeug-Laufzeiten (CNC)
+
+Zusätzlich zu den Fehlerberichten kann der Client die **Werkzeug-Laufzeiten** einer
+Maschine übertragen (Quelle: `ToolProperties.INI`). Je Maschine und Werkzeug-Nummer
+(`tool_no`, Abschnittsindex der INI, 0..128) wird genau eine Zeile gehalten – jeder
+Upload aktualisiert sie per **UPSERT**. Alle Zeiten werden in **Sekunden** gespeichert;
+die Anzeige formatiert sie wieder nach `HH:MM:SS`. Die Umrechnung der INI-Werte
+(`HH:MM:SS` → Sekunden) übernimmt der Client.
+
+```
+POST {base_url}/api/v1/tool-runtimes
+Header:  X-Upload-Token: <UPLOAD_TOKEN>         (gleiches Token wie der Report-Upload)
+Body:    application/json
+```
+
+Body-JSON:
+
+| Feld | Typ | Beschreibung |
+|---|---|---|
+| `machine_id` | string (Pflicht) | Maschinen-ID (wie beim Report-Upload). |
+| `company` | string | Firma/Kunde (wird an der Maschine gespeichert). |
+| `tools` | object[] (Pflicht) | Liste der Werkzeuge (siehe unten). |
+
+Je Eintrag in `tools`:
+
+| Feld | Typ | Beschreibung |
+|---|---|---|
+| `tool_no` | int (Pflicht) | Werkzeug-Nummer (INI-Abschnittsindex). |
+| `type` | int | Werkzeugtyp (INI-Feld `Type`). |
+| `act_runtime_s` | int | Ist-Laufzeit in Sekunden. |
+| `max_runtime_s` | int | Zulässige Max-Laufzeit in Sekunden (`0`/fehlt = kein Limit). |
+| `avg_time_per_unit_s` | int | Ø-Zeit pro Einheit in Sekunden. |
+| `diameter` | float | Durchmesser. |
+
+Fehlende optionale Felder sind unkritisch.
+
+**Antwort:** `201 Created`, `{"status":"ok","stored":<int>,"overruns":[<tool_no>,…]}`.
+`overruns` listet die Werkzeug-Nummern, deren Ist-Laufzeit die Max-Laufzeit
+überschreitet (nur bei gesetztem Limit).
+
+**Fehler:** `401` (Token fehlt/falsch), `400` (ungültiges JSON, fehlende
+`machine_id`, `tools` keine Liste).
+
+**Anzeige:** Auf der Maschinen-Detailseite (`/machines/{id}`) zeigt der Abschnitt
+**„Werkzeug-Laufzeiten"** eine nach Werkzeug-Nr. sortierte Tabelle mit Typ, Laufzeit,
+Max-Laufzeit (je `HH:MM:SS`), Auslastung in % und einer ⚠️-Markierung samt
+Hervorhebung überschrittener Zeilen, dazu den Zeitpunkt der letzten Aktualisierung.
+Ohne Daten erscheint „Noch keine Laufzeitdaten übertragen.".
+
+**Optionale E-Mail-Benachrichtigung:** Pro Maschine lässt sich auf der Detailseite
+(nur Admin) der Schalter **„E-Mail-Benachrichtigung bei Laufzeitüberschreitung
+senden"** aktivieren (`notify_tool_runtime`, Standard **aus** – „kann, nicht muss").
+Ist er aktiv, SMTP konfiguriert und die Maschine einem Kunden zugeordnet, geht bei
+einem Upload mit Überschreitung **eine** Sammel-Mail (alle betroffenen Werkzeuge) an
+die E-Mail-Adresse des Kunden. Der Versand ist „best effort" und bricht den Upload
+nie ab.
+
 ## Hinweis Kopier-Erkennung
 
 Eine Warnung ist ein **Hinweis**, kein Beweis: legitime Hardware-Wechsel (neue

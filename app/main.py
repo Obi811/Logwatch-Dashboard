@@ -41,7 +41,7 @@ from .models import (
     DIGEST_INTERVALS, DIGEST_NONE, ROLE_ADMIN, ROLE_KUNDE, ROLE_USER, ROLES,
     STATUS_CLOSED, STATUS_OPEN,
     Comment, Customer, ErrorCode, ErrorReport, HardwareFingerprint, Machine,
-    SmtpSettings, User,
+    SmtpSettings, ToolRuntime, User,
 )
 from .settings import get_settings
 from .version_check import cached_update_check
@@ -98,6 +98,22 @@ if _settings.allowed_hosts != ["*"]:
 app.include_router(api_router)
 
 templates = Jinja2Templates(directory=os.path.join(_BASE_DIR, "templates"))
+
+
+def _hms(seconds) -> str:
+    """Jinja-Filter: Sekunden → ``HH:MM:SS`` (Stunden dürfen > 24 sein)."""
+    try:
+        total = int(seconds or 0)
+    except (TypeError, ValueError):
+        total = 0
+    if total < 0:
+        total = 0
+    h, rem = divmod(total, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+
+templates.env.filters["hms"] = _hms
 app.mount("/static", StaticFiles(directory=os.path.join(_BASE_DIR, "static")), name="static")
 
 # Login-Härtung: prozessinterner Rate-Limiter (Brute-Force-Schutz). Mit
@@ -593,13 +609,42 @@ def machine_detail(machine_id: str, request: Request,
         .where(ErrorReport.machine_id == machine_id)
         .order_by(ErrorReport.received_at.desc())
     ).scalars().all()
+    tool_runtimes = db.execute(
+        select(ToolRuntime)
+        .where(ToolRuntime.machine_id == machine_id)
+        .order_by(ToolRuntime.tool_no)
+    ).scalars().all()
+    tools_updated_at = max((t.updated_at for t in tool_runtimes), default=None)
     return templates.TemplateResponse(request, "machine_detail.html", _ctx(
         request, user,
         machine=machine,
         fingerprints=fingerprints,
         reports=reports,
+        tool_runtimes=tool_runtimes,
+        tools_updated_at=tools_updated_at,
         warn=_machine_has_copy_warning(db, machine_id),
     ))
+
+
+@app.post("/machines/{machine_id}/notify-tool-runtime")
+def machine_set_notify_tool_runtime(machine_id: str, request: Request,
+                                    notify_tool_runtime: str = Form(""),
+                                    admin: User = Depends(require_admin),
+                                    db: Session = Depends(get_db)):
+    """Schaltet die E-Mail-Benachrichtigung bei Laufzeitüberschreitung um (Admin)."""
+    machine = db.get(Machine, machine_id)
+    if machine is None:
+        raise HTTPException(status_code=404, detail="Maschine nicht gefunden")
+    enabled = (notify_tool_runtime or "").strip() in ("1", "on", "true", "yes")
+    machine.notify_tool_runtime = enabled
+    db.commit()
+    if enabled:
+        flash(request, "E-Mail-Benachrichtigung bei Laufzeitüberschreitung "
+                       "aktiviert.", "success")
+    else:
+        flash(request, "E-Mail-Benachrichtigung bei Laufzeitüberschreitung "
+                       "deaktiviert.", "success")
+    return RedirectResponse(f"/machines/{machine_id}", status_code=303)
 
 
 # ----------------------------------------------------------------------------
@@ -1438,5 +1483,138 @@ async def api_upload_report(
     copy_warning = _machine_has_copy_warning(db, machine_id)
     return JSONResponse(
         {"status": "ok", "report_id": report.id, "copy_warning": copy_warning},
+        status_code=201,
+    )
+
+
+
+def _to_int_or_none(value) -> int | None:
+    """Wandelt einen Wert robust in int um (None/leer/ungültig → None)."""
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (ValueError, TypeError):
+        try:
+            return int(float(value))
+        except (ValueError, TypeError):
+            return None
+
+
+def _to_float_or_none(value) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (ValueError, TypeError):
+        return None
+
+
+@app.post("/api/v1/tool-runtimes")
+async def api_upload_tool_runtimes(
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Nimmt die Werkzeug-Laufzeiten einer Maschine entgegen (Token, KEIN Login).
+
+    Authentifizierung identisch zu ``/api/v1/reports`` (Upload-Token im Header
+    ``X-Upload-Token``). Body ist JSON mit ``machine_id`` (gleiches Schema wie der
+    Report-Upload) und einer Liste ``tools``:
+
+        {"machine_id": "M-1", "company": "Acme",
+         "tools": [{"tool_no": 14, "type": 14, "act_runtime_s": 97822,
+                    "max_runtime_s": 36000, "avg_time_per_unit_s": 0,
+                    "diameter": 12.0}, ...]}
+
+    Je Werkzeug wird per (machine_id, tool_no) ein UPSERT ausgeführt. Antwort ist
+    eine kleine JSON-Zusammenfassung (Anzahl gespeichert, Liste der überschrittenen
+    Werkzeug-Nummern). Bei Laufzeitüberschreitung UND aktivierter Maschinen-Option
+    ``notify_tool_runtime`` wird (best effort) eine Sammel-E-Mail versendet.
+    """
+    # 1) Token prüfen (identisch zum Report-Upload)
+    token = request.headers.get("X-Upload-Token", "")
+    if not _settings.upload_token or token != _settings.upload_token:
+        raise HTTPException(status_code=401, detail="Ungültiges Upload-Token")
+
+    # 2) Payload parsen (JSON-Body)
+    try:
+        data = await request.json()
+        if not isinstance(data, dict):
+            raise ValueError("Body ist kein JSON-Objekt")
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=f"Ungültiges JSON: {exc}")
+
+    machine_id = str(data.get("machine_id") or "").strip()
+    if not machine_id:
+        raise HTTPException(status_code=400, detail="machine_id fehlt")
+
+    company = str(data.get("company") or "").strip()
+    tools = data.get("tools")
+    if not isinstance(tools, list):
+        raise HTTPException(status_code=400, detail="'tools' muss eine Liste sein")
+
+    now = _utcnow()
+
+    # 3) Maschine upserten (wie beim Report-Upload)
+    machine = db.get(Machine, machine_id)
+    if machine is None:
+        machine = Machine(machine_id=machine_id, company=company,
+                          first_seen=now, last_seen=now)
+        db.add(machine)
+        db.flush()
+    else:
+        machine.last_seen = now
+        if company:
+            machine.company = company
+
+    # 4) Werkzeuge UPSERTen
+    stored = 0
+    overrun_tool_nos: list[int] = []
+    overrun_rows: list[ToolRuntime] = []
+    for raw in tools:
+        if not isinstance(raw, dict):
+            continue
+        tool_no = _to_int_or_none(raw.get("tool_no"))
+        if tool_no is None:
+            continue
+        tool_type = _to_int_or_none(raw.get("type", raw.get("tool_type")))
+        act = _to_int_or_none(raw.get("act_runtime_s")) or 0
+        mx = _to_int_or_none(raw.get("max_runtime_s")) or 0
+        avg = _to_int_or_none(raw.get("avg_time_per_unit_s"))
+        diameter = _to_float_or_none(raw.get("diameter"))
+
+        row = db.scalar(
+            select(ToolRuntime)
+            .where(ToolRuntime.machine_id == machine_id)
+            .where(ToolRuntime.tool_no == tool_no)
+        )
+        if row is None:
+            row = ToolRuntime(machine_id=machine_id, tool_no=tool_no)
+            db.add(row)
+        row.tool_type = tool_type
+        row.act_runtime_s = act
+        row.max_runtime_s = mx
+        row.avg_time_per_unit_s = avg
+        row.diameter = diameter
+        row.updated_at = now
+        stored += 1
+
+        if mx and act > mx:
+            overrun_tool_nos.append(tool_no)
+            overrun_rows.append(row)
+
+    db.commit()
+
+    # 5) Optionale Benachrichtigung bei Überschreitung (best effort, darf die
+    # API-Antwort NIE beeinflussen).
+    if overrun_rows:
+        try:
+            mailer.send_tool_runtime_overrun_notification(db, machine, overrun_rows)
+        except Exception:  # pragma: no cover - doppelte Absicherung
+            logger.exception("Laufzeit-Benachrichtigung fehlgeschlagen")
+
+    return JSONResponse(
+        {"status": "ok", "stored": stored,
+         "overruns": sorted(overrun_tool_nos)},
         status_code=201,
     )
