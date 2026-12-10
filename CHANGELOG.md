@@ -8,6 +8,47 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 
 ## [Unveröffentlicht]
 ### Hinzugefügt
+- **cPanel-/Shared-Hosting-Kompatibilität als Hauptversion (Host Europe
+  „WebHosting Deluxe"):** Das Dashboard läuft nun aus EINER datenbank-agnostischen
+  Codebasis sowohl auf der VM (PostgreSQL + systemd + nginx) als auch auf cPanel
+  (MariaDB/MySQL + Phusion Passenger/WSGI + Cron). Es gibt keinen Fork; die
+  Datenbank wird allein über `DATABASE_URL` gewählt. Zielsubdomain:
+  `logwatch.obitron.de`.
+  - **`passenger_wsgi.py` (Repo-Root):** Einstiegspunkt für Passenger „Setup
+    Python App". Stellt die ASGI-App (FastAPI) via `a2wsgi` als WSGI-`application`
+    bereit – ohne Änderung am Anwendungscode. Lädt zuverlässig unabhängig vom
+    Arbeitsverzeichnis.
+  - **Neue Abhängigkeiten:** `PyMySQL` (reiner-Python-MySQL-Treiber für Shared
+    Hosting) und `a2wsgi` (ASGI→WSGI-Adapter). `psycopg` bleibt für die
+    VM-Installation erhalten.
+  - **DB-Treiberwahl automatisch:** `mysql://…` wird auf `mysql+pymysql://…`
+    normalisiert und erhält automatisch `charset=utf8mb4`; `postgresql://` wird
+    weiterhin auf `postgresql+psycopg://` normalisiert. Eigener Engine-Branch für
+    MySQL (kleiner Pool, `pool_recycle` unter dem üblichen `wait_timeout`).
+  - **`deploy/cpanel/`:** komplettes cPanel-Paket mit
+    - `README.md` – ausführliche deutsche Schritt-für-Schritt-Anleitung
+      (Subdomain, MariaDB, Upload, „Setup Python App", `.env`, `init_db.py`,
+      HTTPS, Cron, Updates, Fehlersuche);
+    - `.env.example` – alle Variablen inkl. MySQL-`DATABASE_URL`-Beispiel,
+      `ALLOWED_HOSTS`, `SESSION_COOKIE_SECURE`, `VENV_PYTHON` (nur Platzhalter);
+    - `run_digests.sh` – Cron-Wrapper, der den Digest-Versand
+      (`python -m app.send_digests`) im cPanel-venv ausführt und nach
+      `data/digests.log` protokolliert (venv-Pfad über `.env`/Variable
+      konfigurierbar).
+  - **Host-/HTTPS-Konfiguration per Env:** `ALLOWED_HOSTS` (TrustedHost-Schutz,
+    Standard „*"), `SESSION_COOKIE_SECURE` (Secure-Cookie hinter HTTPS) sowie
+    Auswertung der Proxy-Header (`X-Forwarded-Proto`/`-For`) für korrekte
+    HTTPS-Erkennung hinter nginx (VM) bzw. Apache/Passenger (cPanel).
+  - **Release-Workflow erweitert:** `release.yml` wird nun zusätzlich beim
+    Veröffentlichen eines GitHub-Releases (`release: published`) ausgelöst und
+    hängt das cPanel-fertige Archiv automatisch an; der manuelle Lauf
+    (`workflow_dispatch`) akzeptiert einen optionalen `ref`-Parameter. Das Archiv
+    enthält VM- und cPanel-Dateien (inkl. `passenger_wsgi.py`, `deploy/cpanel/`).
+  - **Tests:** neue `tests/test_dialects.py` – stellt sicher, dass das Schema auf
+    PostgreSQL, MySQL und SQLite gültiges DDL erzeugt, Boolean-Defaults auf MySQL
+    nicht fehlerhaft als String rendern, `.ilike()` portabel bleibt, die
+    `DATABASE_URL`-Normalisierung stimmt und `passenger_wsgi.application`
+    aufrufbar ist.
 - **Deploypaket + automatisches Release-Archiv:** Unter `deploy/` liegt nun ein
   vollständiges, wiederverwendbares Installationspaket für einen frischen
   Linux-Server (systemd + nginx + PostgreSQL).

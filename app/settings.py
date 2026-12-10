@@ -20,6 +20,23 @@ class Settings:
         self.upload_token = os.environ.get("UPLOAD_TOKEN", "")
         self.secret_key = os.environ.get("SECRET_KEY", "dev-insecure-secret-change-me")
         self.public_host = os.environ.get("PUBLIC_HOST", "")
+        # Erlaubte Host-Header (Schutz gegen Host-Header-Spoofing) über
+        # TrustedHostMiddleware. Komma-separiert, Default "*" = jeder Host
+        # (bestehendes Verhalten, bricht die VM-Installation nicht). Für den
+        # Produktivbetrieb eng setzen, z.B.:
+        #   ALLOWED_HOSTS=logwatch.obitron.de,www.logwatch.obitron.de
+        raw_hosts = os.environ.get("ALLOWED_HOSTS", "*").strip()
+        self.allowed_hosts = (
+            ["*"] if raw_hosts in ("", "*")
+            else [h.strip() for h in raw_hosts.split(",") if h.strip()]
+        )
+        # Session-Cookie nur über HTTPS senden (empfohlen hinter HTTPS/Proxy).
+        # Default aus: lokaler/HTTP-Zugriff (z.B. VM-Healthcheck) bleibt möglich.
+        # Auf cPanel/Produktiv hinter HTTPS: SESSION_COOKIE_SECURE=1 setzen.
+        self.session_cookie_secure = (
+            os.environ.get("SESSION_COOKIE_SECURE", "0").strip().lower()
+            in ("1", "true", "yes", "on")
+        )
         # Erlaubte CORS-Origins für die App-/REST-API (komma-separiert).
         # Default "*" erlaubt am Anfang jeden Ursprung; später eng setzen
         # (z.B. "https://app.example.com,https://admin.example.com").
@@ -60,12 +77,24 @@ class Settings:
 
     @property
     def sqlalchemy_url(self) -> str:
-        """Normalisiert die URL auf den psycopg(v3)-Treiber."""
+        """Normalisiert die DATABASE_URL auf den passenden SQLAlchemy-Treiber.
+
+        - PostgreSQL (VM): ``postgresql://`` / ``postgres://`` -> ``postgresql+psycopg://``.
+        - MySQL/MariaDB (cPanel): ``mysql://`` -> ``mysql+pymysql://``; fehlt ein
+          ``charset``, wird automatisch ``charset=utf8mb4`` ergänzt (volle
+          Unicode-Unterstützung inkl. Emoji/4-Byte-Zeichen).
+        - Alles andere (z.B. ``sqlite://`` in Tests oder bereits mit ``+treiber``
+          angegebene URLs) wird unverändert durchgereicht.
+        """
         url = self.database_url
         if url.startswith("postgresql://"):
             return "postgresql+psycopg://" + url[len("postgresql://"):]
         if url.startswith("postgres://"):
             return "postgresql+psycopg://" + url[len("postgres://"):]
+        if url.startswith("mysql://"):
+            url = "mysql+pymysql://" + url[len("mysql://"):]
+        if url.startswith("mysql+pymysql://") and "charset=" not in url:
+            url += ("&" if "?" in url else "?") + "charset=utf8mb4"
         return url
 
 

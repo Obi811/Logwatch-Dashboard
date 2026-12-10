@@ -38,6 +38,7 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 
 ## ✅ Erledigt
 
+- [x] cPanel-/Shared-Hosting-Kompatibilität als Hauptversion (Host Europe „WebHosting Deluxe", MariaDB/MySQL, Passenger/WSGI, Cron) für `logwatch.obitron.de` – datenbank-agnostisch (eine Codebasis für PostgreSQL + MySQL), `passenger_wsgi.py`, `deploy/cpanel/` (Anleitung, `.env.example`, Digest-Cron-Wrapper), `ALLOWED_HOSTS`/Secure-Cookie/Proxy-Header per Env, erweiterter Release-Workflow, Dialekt-Tests
 - [x] Deploypaket + Install-Guide (`deploy/install.sh`, `deploy/package.sh`, `deploy/.env.example`, `deploy/README.md`) + GitHub-Action `release.yml` (Deploy-Archiv als Release-Asset)
 - [x] Interner Login (bcrypt, Session-Cookie)
 - [x] Upload-API (Token-geschützt) + Healthcheck

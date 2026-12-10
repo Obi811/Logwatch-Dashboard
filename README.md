@@ -57,9 +57,17 @@ die Fehler-Historie, mögliche Raubkopien und Auswertungen.
 ## Architektur
 
 - **FastAPI** + **Uvicorn**, serverseitig gerendert mit **Jinja2** (keine SPA).
-- **SQLAlchemy 2.0** auf **PostgreSQL** (Treiber **psycopg v3**), Connection-Pool
-  (max. 10 gleichzeitige Verbindungen, serverseitiges `statement_timeout = 5s`,
-  passend zu den Limits der gehosteten DB: max. 25 Verbindungen, 5s Query-Timeout).
+- **Datenbank-agnostisch (eine Hauptversion):** **SQLAlchemy 2.0** läuft wahlweise
+  auf **PostgreSQL** (Treiber **psycopg v3**, VM-Installation) oder
+  **MariaDB/MySQL** (Treiber **PyMySQL**, cPanel/Shared Hosting wie Host Europe).
+  Die Datenbank wird allein über `DATABASE_URL` gewählt; das Datenmodell ist
+  dialektneutral. Connection-Pool mit max. 10 gleichzeitigen Verbindungen; auf
+  PostgreSQL zusätzlich serverseitiges `statement_timeout = 5s` (passend zu den
+  Limits der gehosteten DB: max. 25 Verbindungen, 5s Query-Timeout).
+- **Zwei Betriebsarten aus demselben Code:** per **Uvicorn/ASGI** (VM, systemd +
+  nginx) oder per **Phusion Passenger/WSGI** über `passenger_wsgi.py`
+  (ASGI→WSGI via `a2wsgi`, für cPanel „Setup Python App"). Siehe
+  [`deploy/cpanel/README.md`](deploy/cpanel/README.md).
 - **bcrypt** für Passwort-Hashes, **Starlette SessionMiddleware** (signierte Cookies)
   für den Login.
 - Hochgeladene Logdateien liegen unter `data/uploads/` (nicht im Git).
@@ -263,15 +271,20 @@ logwatch-dashboard/
 │  ├─ version_check.py   # Update-Hinweis (GitHub-Release-Prüfung, gecacht)
 │  ├─ templates/         # Jinja2-Templates (deutsch)
 │  └─ static/style.css
+├─ passenger_wsgi.py     # Passenger/WSGI-Einstiegspunkt (cPanel; ASGI→WSGI via a2wsgi)
 ├─ deploy/               # Deploypaket (Installer, Packaging, Vorlagen, Guide)
-│  ├─ install.sh                   # idempotenter Installer/Updater
+│  ├─ install.sh                   # idempotenter Installer/Updater (VM)
 │  ├─ package.sh                   # baut dist/logwatch-dashboard-<version>.tar.gz
-│  ├─ .env.example                 # Vorlage aller Env-Variablen
-│  ├─ README.md                    # deutsche Deployment-Anleitung
+│  ├─ .env.example                 # Vorlage aller Env-Variablen (VM/PostgreSQL)
+│  ├─ README.md                    # deutsche Deployment-Anleitung (VM)
 │  ├─ logwatch-dashboard.service   # systemd-Unit (Web-Dienst)
 │  ├─ logwatch-dash.conf           # nginx-vhost
 │  ├─ logwatch-digests.service     # systemd-oneshot (Sammelbericht-Versand)
-│  └─ logwatch-digests.timer       # systemd-Timer (täglich)
+│  ├─ logwatch-digests.timer       # systemd-Timer (täglich)
+│  └─ cpanel/                      # cPanel/Shared-Hosting (MariaDB + Passenger)
+│     ├─ README.md                 # deutsche Schritt-für-Schritt-Anleitung (cPanel)
+│     ├─ .env.example              # Vorlage (MySQL-DATABASE_URL, ALLOWED_HOSTS, …)
+│     └─ run_digests.sh            # Cron-Wrapper für den Digest-Versand
 ├─ init_db.py            # idempotentes Schema-Init + Seed-Admin + Migrationen
 ├─ tests/test_dashboard.py         # Web-UI-Tests (inkl. Kommentare + Rollen)
 ├─ tests/test_api.py               # REST-API-Tests (inkl. Kommentare + role)
@@ -287,12 +300,14 @@ Siehe `.env.example`. Die echte `.env` wird **nicht** eingecheckt.
 
 | Variable | Beschreibung |
 |---|---|
-| `DATABASE_URL` | PostgreSQL-URL (`postgresql://user:pass@host:5432/db`). Wird intern auf `postgresql+psycopg://` normalisiert. |
+| `DATABASE_URL` | DB-URL. **PostgreSQL** (VM): `postgresql://user:pass@host:5432/db` (wird auf `postgresql+psycopg://` normalisiert). **MariaDB/MySQL** (cPanel): `mysql://user:pass@localhost:3306/db` (wird auf `mysql+pymysql://` normalisiert, `charset=utf8mb4` wird automatisch ergänzt). |
 | `ADMIN_USER` | Benutzername des Seed-Admins (Standard `admin`). |
 | `ADMIN_PASSWORD` | Passwort des Seed-Admins. Wird nur beim ersten Init genutzt (wenn noch kein Benutzer existiert). |
 | `UPLOAD_TOKEN` | Shared Secret für die Upload-API. Muss im Client identisch eingetragen werden. |
 | `SECRET_KEY` | Schlüssel zum Signieren der Session-Cookies (lang & zufällig). |
 | `PUBLIC_HOST` | (optional) öffentlicher Host, nur für Links/Logs. |
+| `ALLOWED_HOSTS` | (optional) Erlaubte Host-Header (Schutz gegen Host-Header-Spoofing), komma-separiert. Standard `*` (alle). Produktiv eng setzen, z.B. `logwatch.obitron.de,www.logwatch.obitron.de`. |
+| `SESSION_COOKIE_SECURE` | (optional) Session-Cookie nur über HTTPS senden (`1`/`0`, Standard `0`). Hinter HTTPS (cPanel/Produktiv) auf `1` setzen. HTTPS wird über die Proxy-Header (`X-Forwarded-Proto`) erkannt. |
 | `UPLOAD_DIR` | (optional) Verzeichnis für Logdateien (Standard `data/uploads`). |
 | `GITHUB_PAT` | (optional) GitHub-Token für den Update-Hinweis. Nur nötig, wenn das Dashboard-Repo **privat** ist. Wird nie geloggt. |
 | `UPDATE_CHECK_ENABLED` | (optional) Update-Hinweis an/aus (Standard `1`). Auf `0` setzen, um die GitHub-Abfrage abzuschalten. |
@@ -365,10 +380,44 @@ Für die Installation auf einem **frischen Linux-Server mit SSH** (systemd + ngi
 - `deploy/.env.example` – Vorlage mit allen Env-Variablen.
 - `deploy/README.md` – deutsche Schritt-für-Schritt-Anleitung.
 
-Das installierbare Archiv wird zusätzlich automatisch von der GitHub-Action
-**„Release-Archiv"** (`.github/workflows/release.yml`) gebaut und bei jedem Tag
-`v*` an das zugehörige GitHub-Release angehängt. Details in
-[`deploy/README.md`](deploy/README.md).
+### Deployment auf cPanel / Shared Hosting (Host Europe „WebHosting Deluxe")
+
+Für Shared Hosting **ohne root/systemd/nginx** (nur MariaDB/MySQL, Phusion
+Passenger „Setup Python App", Cron) – z.B. für `logwatch.obitron.de` – gibt es
+eine eigene, ausführliche Anleitung unter
+[`deploy/cpanel/README.md`](deploy/cpanel/README.md). Kurzfassung:
+
+1. Subdomain + MariaDB-Datenbank in cPanel anlegen.
+2. Dateien hochladen (Release-Archiv entpacken oder git-Clone); `passenger_wsgi.py`
+   muss im Anwendungs-Root liegen.
+3. In cPanel **„Setup Python App"** anlegen (Startdatei `passenger_wsgi.py`,
+   Entry point `application`), `pip install -r requirements.txt`.
+4. `deploy/cpanel/.env.example` → `.env` kopieren und ausfüllen (MySQL-`DATABASE_URL`,
+   `ALLOWED_HOSTS`, `SESSION_COOKIE_SECURE=1`, …).
+5. `python init_db.py` (Tabellen + Fehlercode-Katalog), App neu laden.
+6. Digest-Mails per **Cron-Job** mit `deploy/cpanel/run_digests.sh` (ersetzt den
+   systemd-Timer der VM).
+
+Es ist **dieselbe Codebasis** wie die VM-Installation – die Datenbank wird allein
+über `DATABASE_URL` gewählt (PostgreSQL ↔ MySQL).
+
+### Releases erstellen
+
+Das installierbare Archiv (enthält **VM- und cPanel-Dateien**) wird automatisch von
+der GitHub-Action **„Release-Archiv"** (`.github/workflows/release.yml`) gebaut.
+Ausgelöst wird es:
+
+- beim **Pushen eines Tags `v*`** → ein GitHub-Release wird erstellt und das
+  Archiv `logwatch-dashboard-<version>.tar.gz` angehängt;
+- beim **Veröffentlichen eines Releases** über die GitHub-Oberfläche
+  (`release: published`) → das Archiv wird an dieses Release angehängt;
+- **manuell** über „Run workflow" (`workflow_dispatch`, optionaler `ref`) → das
+  Archiv wird als Build-Artefakt hochgeladen.
+
+Typischer Ablauf für ein Release: `python scripts/release.py X.Y.Z --push`
+(überführt den Changelog-Block und setzt den Tag) – oder auf GitHub direkt ein
+Release anlegen. Details in [`deploy/README.md`](deploy/README.md) und
+[`deploy/cpanel/README.md`](deploy/cpanel/README.md).
 
 ## API für Apps (REST, `/api/v1`)
 

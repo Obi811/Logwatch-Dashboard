@@ -1,15 +1,29 @@
 name: Release-Archiv
 
 # Baut aus dem Repo ein installierbares Deploy-Archiv (tar.gz) und hängt es an
-# ein GitHub-Release an. Ausgelöst durch das Pushen eines Tags "v*" oder manuell
-# über "Run workflow" (workflow_dispatch). Die bestehenden CI-Checks (Tests,
-# Doku-Check, Security-Audit) bleiben unberührt.
+# ein GitHub-Release an. Das Archiv enthält sowohl die VM- (PostgreSQL) als auch
+# die cPanel-/Shared-Hosting-Dateien (MariaDB/MySQL, Passenger) – es ist EINE
+# datenbank-agnostische Hauptversion.
+#
+# Ausgelöst durch:
+#   * Pushen eines Tags "v*"                     -> Release wird erstellt/ergänzt
+#   * Veröffentlichen eines Releases (UI)        -> Archiv wird an das Release gehängt
+#   * manuell über "Run workflow" (dispatch)     -> Archiv als Build-Artefakt
+#
+# Die bestehenden CI-Checks (Tests, Doku-Check, Security-Audit) bleiben unberührt.
 
 on:
   push:
     tags:
       - "v*"
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag/Branch/Commit, aus dem gebaut werden soll (Standard: HEAD)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -29,23 +43,43 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x deploy/package.sh
-          # Bei Tag-Push aus dem Tag bauen, sonst aus HEAD.
-          REF="${GITHUB_REF_NAME:-HEAD}"
-          if [ "${GITHUB_REF_TYPE:-}" != "tag" ]; then REF="HEAD"; fi
+          # Ref bestimmen – je nach Auslöser:
+          #  - Tag-Push:           der gepushte Tag
+          #  - Release published:  der Tag des Releases
+          #  - manueller Lauf:     optionaler Eingabewert, sonst HEAD
+          REF="HEAD"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            REF="${GITHUB_REF_NAME}"
+          elif [ "${GITHUB_EVENT_NAME}" = "release" ]; then
+            REF="${RELEASE_TAG}"
+          elif [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${DISPATCH_REF}" ]; then
+            REF="${DISPATCH_REF}"
+          fi
+          echo "Baue aus Ref: ${REF}"
           deploy/package.sh "${REF}"
           ARCHIVE="$(ls dist/logwatch-dashboard-*.tar.gz | head -n1)"
           echo "archive=${ARCHIVE}" >> "${GITHUB_OUTPUT}"
           echo "Gebautes Archiv: ${ARCHIVE}"
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          DISPATCH_REF: ${{ github.event.inputs.ref }}
 
-      - name: Release anlegen/aktualisieren und Archiv anhängen
-        if: github.ref_type == 'tag'
+      - name: Archiv an Release anhängen (Tag-Push)
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ steps.build.outputs.archive }}
           generate_release_notes: true
 
-      - name: Archiv als Build-Artefakt (bei manuellem Lauf)
-        if: github.ref_type != 'tag'
+      - name: Archiv an bestehendes Release anhängen (Release veröffentlicht)
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.release.tag_name }}
+          files: ${{ steps.build.outputs.archive }}
+
+      - name: Archiv als Build-Artefakt (manueller Lauf)
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: logwatch-dashboard-deploy
