@@ -20,6 +20,7 @@ from app.models import User  # noqa: F401 – sorgt für Tabellen-Registrierung
 from app.models import ErrorReport, HardwareFingerprint, Machine  # noqa: F401
 from app.models import Comment, Customer, ErrorCode, SmtpSettings  # noqa: F401
 from app.models import ToolRuntime  # noqa: F401 – Tabellen-Registrierung
+from app.models import SpindleRuntime, SpindleSpeedRuntime  # noqa: F401 – Tabellen-Registrierung
 from app.settings import get_settings
 
 # Pfad zur aufbereiteten Seed-Datei des Fehlercode-Katalogs (relativ zum Repo-Root).

@@ -110,6 +110,44 @@
   </p>
 </form>
 {% endif %}
+
+<h2>Spindel-Laufzeiten{% if spindle_runtimes %} ({{ spindle_runtimes|length }}){% endif %}</h2>
+{% if spindle_runtimes %}
+  {% for s in spindle_runtimes %}
+  <h3>Spindel {{ s.spindle_no }}</h3>
+  <p class="muted">
+    Gesamtlaufzeit: <span class="mono">{{ s.total_runtime_s | hms }}</span>
+    &nbsp;·&nbsp; Zuletzt aktualisiert: {{ s.updated_at.strftime("%d.%m.%Y %H:%M") }}
+  </p>
+  {% set speeds = spindle_speeds.get(s.spindle_no, []) %}
+  {% if speeds %}
+  <div class="table-wrap">
+  <table class="grid">
+    <thead><tr>
+      <th>Drehzahl</th><th>Laufzeit</th><th>Anteil</th>
+    </tr></thead>
+    <tbody>
+    {% for sp in speeds %}
+      <tr>
+        <td>
+          {%- if sp.speed_label == "Unknown" -%}Unbekannt
+          {%- elif sp.speed_label.isdigit() -%}{{ sp.speed_label }} min⁻¹
+          {%- else -%}{{ sp.speed_label }}{%- endif -%}
+        </td>
+        <td class="mono">{{ sp.runtime_s | hms }}</td>
+        <td>{% if s.total_runtime_s %}{{ "%.1f"|format(sp.runtime_s / s.total_runtime_s * 100) }} %{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Keine Drehzahl-Aufschlüsselung vorhanden.</p>
+  {% endif %}
+  {% endfor %}
+{% else %}
+<p class="muted">Noch keine Spindel-Laufzeiten empfangen.</p>
+{% endif %}
 </div>
 </div>
 {% endblock %}

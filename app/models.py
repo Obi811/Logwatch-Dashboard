@@ -169,6 +169,10 @@ class Machine(Base):
         back_populates="machine", cascade="all, delete-orphan")
     tool_runtimes: Mapped[list["ToolRuntime"]] = relationship(
         back_populates="machine", cascade="all, delete-orphan")
+    spindle_runtimes: Mapped[list["SpindleRuntime"]] = relationship(
+        back_populates="machine", cascade="all, delete-orphan")
+    spindle_speed_runtimes: Mapped[list["SpindleSpeedRuntime"]] = relationship(
+        back_populates="machine", cascade="all, delete-orphan")
 
 
 class HardwareFingerprint(Base):
@@ -240,6 +244,69 @@ class ToolRuntime(Base):
         if not self.max_runtime_s:
             return None
         return round(self.act_runtime_s / self.max_runtime_s * 100)
+
+
+class SpindleRuntime(Base):
+    """Gesamtlaufzeit einer Spindel einer Maschine (aus ``Spindle.LOG``).
+
+    Je Maschine und Spindel-Nummer (``spindle_no`` aus dem Abschnittsnamen
+    ``[WorkTime_Spindle_N]``) genau EINE Zeile – der Upload aktualisiert sie per
+    UPSERT. Die Zeit wird in Sekunden gespeichert (die Anzeige formatiert sie
+    wieder nach ``HH:MM:SS``). Die Aufschlüsselung nach Drehzahl liegt in der
+    separaten Tabelle ``spindle_speed_runtimes``.
+    """
+    __tablename__ = "spindle_runtimes"
+    __table_args__ = (
+        UniqueConstraint("machine_id", "spindle_no", name="uq_spindle_machine_no"),
+        Index("ix_spindleruntime_machine", "machine_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    machine_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("machines.machine_id", ondelete="CASCADE"),
+        nullable=False)
+    # Spindel-Nummer (aus dem Abschnitt ``WorkTime_Spindle_N``).
+    spindle_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Gesamtlaufzeit der Spindel in Sekunden.
+    total_runtime_s: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, server_default=func.now(),
+        onupdate=_utcnow)
+
+    machine: Mapped["Machine"] = relationship(back_populates="spindle_runtimes")
+
+
+class SpindleSpeedRuntime(Base):
+    """Laufzeit einer Spindel aufgeschlüsselt nach Drehzahl (aus ``Spindle.LOG``).
+
+    Je Zeile ein Drehzahl-Eintrag (``speed_label`` = Drehzahl als Text, z.B.
+    ``"6000"``; ``"Unknown"`` = unbekannte Drehzahl). Beim Upload werden die
+    bestehenden Zeilen einer Spindel vollständig ersetzt (voller Datei-Upload).
+    """
+    __tablename__ = "spindle_speed_runtimes"
+    __table_args__ = (
+        UniqueConstraint("machine_id", "spindle_no", "speed_label",
+                         name="uq_spindlespeed_machine_no_label"),
+        Index("ix_spindlespeed_machine", "machine_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    machine_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("machines.machine_id", ondelete="CASCADE"),
+        nullable=False)
+    # Spindel-Nummer (aus dem Abschnitt ``WorkTime_Spindle_N``).
+    spindle_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Drehzahl als Text (z.B. "6000") oder "Unknown" für unbekannte Drehzahl.
+    speed_label: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    # Laufzeit bei dieser Drehzahl in Sekunden.
+    runtime_s: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, server_default=func.now(),
+        onupdate=_utcnow)
+
+    machine: Mapped["Machine"] = relationship(back_populates="spindle_speed_runtimes")
 
 
 class ErrorReport(Base):

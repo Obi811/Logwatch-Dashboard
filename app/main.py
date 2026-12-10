@@ -41,7 +41,7 @@ from .models import (
     DIGEST_INTERVALS, DIGEST_NONE, ROLE_ADMIN, ROLE_KUNDE, ROLE_USER, ROLES,
     STATUS_CLOSED, STATUS_OPEN,
     Comment, Customer, ErrorCode, ErrorReport, HardwareFingerprint, Machine,
-    SmtpSettings, ToolRuntime, User,
+    SmtpSettings, SpindleRuntime, SpindleSpeedRuntime, ToolRuntime, User,
 )
 from .settings import get_settings
 from .version_check import cached_update_check
@@ -615,6 +615,23 @@ def machine_detail(machine_id: str, request: Request,
         .order_by(ToolRuntime.tool_no)
     ).scalars().all()
     tools_updated_at = max((t.updated_at for t in tool_runtimes), default=None)
+
+    # Spindel-Laufzeiten (Gesamt je Spindel) + Drehzahl-Aufschlüsselung laden.
+    spindle_runtimes = db.execute(
+        select(SpindleRuntime)
+        .where(SpindleRuntime.machine_id == machine_id)
+        .order_by(SpindleRuntime.spindle_no)
+    ).scalars().all()
+    speed_rows = db.execute(
+        select(SpindleSpeedRuntime)
+        .where(SpindleSpeedRuntime.machine_id == machine_id)
+        .order_by(SpindleSpeedRuntime.runtime_s.desc())
+    ).scalars().all()
+    # Drehzahl-Zeilen je Spindel-Nummer gruppieren (bereits nach runtime_s absteigend).
+    spindle_speeds: dict[int, list[SpindleSpeedRuntime]] = {}
+    for sr in speed_rows:
+        spindle_speeds.setdefault(sr.spindle_no, []).append(sr)
+
     return templates.TemplateResponse(request, "machine_detail.html", _ctx(
         request, user,
         machine=machine,
@@ -622,6 +639,8 @@ def machine_detail(machine_id: str, request: Request,
         reports=reports,
         tool_runtimes=tool_runtimes,
         tools_updated_at=tools_updated_at,
+        spindle_runtimes=spindle_runtimes,
+        spindle_speeds=spindle_speeds,
         warn=_machine_has_copy_warning(db, machine_id),
     ))
 
@@ -1616,5 +1635,116 @@ async def api_upload_tool_runtimes(
     return JSONResponse(
         {"status": "ok", "stored": stored,
          "overruns": sorted(overrun_tool_nos)},
+        status_code=201,
+    )
+
+
+@app.post("/api/v1/spindle-runtimes")
+async def api_upload_spindle_runtimes(
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Nimmt die Spindel-Laufzeiten einer Maschine entgegen (Token, KEIN Login).
+
+    Authentifizierung identisch zu ``/api/v1/tool-runtimes`` (Upload-Token im
+    Header ``X-Upload-Token``). Body ist JSON mit ``machine_id`` und einer Liste
+    ``spindles``:
+
+        {"machine_id": "M-1", "company": "Acme",
+         "spindles": [{"spindle_no": 1, "total_runtime_s": 3010660,
+                       "speeds": [{"label": "6000", "runtime_s": 1954419},
+                                  {"label": "Unknown", "runtime_s": 909}]}, ...]}
+
+    Je Spindel wird per (machine_id, spindle_no) ein UPSERT auf die Gesamtlaufzeit
+    ausgeführt. Die Drehzahl-Aufschlüsselung wird je Spindel vollständig ersetzt
+    (die Datei wird jeweils komplett hochgeladen). Die Spindel kennt KEIN Limit –
+    daher keine Überschreitungslogik und keine E-Mail.
+    """
+    # 1) Token prüfen (identisch zum Report-/Werkzeug-Upload)
+    token = request.headers.get("X-Upload-Token", "")
+    if not _settings.upload_token or token != _settings.upload_token:
+        raise HTTPException(status_code=401, detail="Ungültiges Upload-Token")
+
+    # 2) Payload parsen (JSON-Body)
+    try:
+        data = await request.json()
+        if not isinstance(data, dict):
+            raise ValueError("Body ist kein JSON-Objekt")
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=f"Ungültiges JSON: {exc}")
+
+    machine_id = str(data.get("machine_id") or "").strip()
+    if not machine_id:
+        raise HTTPException(status_code=400, detail="machine_id fehlt")
+
+    company = str(data.get("company") or "").strip()
+    spindles = data.get("spindles")
+    if not isinstance(spindles, list):
+        raise HTTPException(status_code=400, detail="'spindles' muss eine Liste sein")
+
+    now = _utcnow()
+
+    # 3) Maschine upserten (wie beim Werkzeug-Upload)
+    machine = db.get(Machine, machine_id)
+    if machine is None:
+        machine = Machine(machine_id=machine_id, company=company,
+                          first_seen=now, last_seen=now)
+        db.add(machine)
+        db.flush()
+    else:
+        machine.last_seen = now
+        if company:
+            machine.company = company
+
+    # 4) Spindeln UPSERTen + Drehzahl-Zeilen vollständig ersetzen
+    spindles_stored = 0
+    speeds_stored = 0
+    for raw in spindles:
+        if not isinstance(raw, dict):
+            continue
+        spindle_no = _to_int_or_none(raw.get("spindle_no"))
+        if spindle_no is None:
+            continue
+        total = _to_int_or_none(raw.get("total_runtime_s")) or 0
+
+        row = db.scalar(
+            select(SpindleRuntime)
+            .where(SpindleRuntime.machine_id == machine_id)
+            .where(SpindleRuntime.spindle_no == spindle_no)
+        )
+        if row is None:
+            row = SpindleRuntime(machine_id=machine_id, spindle_no=spindle_no)
+            db.add(row)
+        row.total_runtime_s = total
+        row.updated_at = now
+        spindles_stored += 1
+
+        # Drehzahl-Aufschlüsselung dieser Spindel komplett ersetzen.
+        db.query(SpindleSpeedRuntime).filter(
+            SpindleSpeedRuntime.machine_id == machine_id,
+            SpindleSpeedRuntime.spindle_no == spindle_no,
+        ).delete(synchronize_session=False)
+
+        speeds = raw.get("speeds")
+        if isinstance(speeds, list):
+            seen_labels: set[str] = set()
+            for sp in speeds:
+                if not isinstance(sp, dict):
+                    continue
+                label = str(sp.get("label") or "").strip()
+                if not label or label in seen_labels:
+                    continue
+                seen_labels.add(label)
+                runtime_s = _to_int_or_none(sp.get("runtime_s")) or 0
+                db.add(SpindleSpeedRuntime(
+                    machine_id=machine_id, spindle_no=spindle_no,
+                    speed_label=label, runtime_s=runtime_s, updated_at=now))
+                speeds_stored += 1
+
+    db.commit()
+
+    return JSONResponse(
+        {"status": "ok", "spindles_stored": spindles_stored,
+         "speeds_stored": speeds_stored},
         status_code=201,
     )
