@@ -1,21 +1,21 @@
-fastapi>=0.163.1
-uvicorn[standard]>=0.54.0
-sqlalchemy>=2.1.9
+fastapi>=0.165.2
+uvicorn[standard]>=0.55.0
+sqlalchemy>=2.1.10
 # PostgreSQL-Treiber (VM-Installation). Bleibt unverändert erhalten.
 psycopg[binary]>=3.3.9
 # MySQL/MariaDB-Treiber für die cPanel-/Shared-Hosting-Installation (Host Europe).
 # Reines Python, keine Systembibliotheken nötig -> auf Shared Hosting installierbar.
-PyMySQL>=1.1
+PyMySQL>=1.2.4
 # ASGI->WSGI-Adapter: erlaubt den Betrieb unter Phusion Passenger ("Setup Python App",
 # WSGI) ohne Änderung am FastAPI-/ASGI-Code (siehe passenger_wsgi.py).
-a2wsgi>=1.10
+a2wsgi>=1.10.11
 jinja2>=3.1.6
 python-multipart>=0.0.34
 itsdangerous>=2.2.0
-bcrypt>=5.0.0
+bcrypt>=5.1.0
 python-dotenv>=1.2.4
-requests>=2.32.0
-cryptography>=42.0.0
+requests>=2.34.2
+cryptography>=51.0.1
 
 # Nur für Tests:
 # pytest>=7
