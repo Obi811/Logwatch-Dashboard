@@ -33,6 +33,7 @@ from .api import router as api_router
 from .crypto import encrypt
 from .db import SessionLocal, get_db
 from .deletion import hard_delete_customer
+from . import anonymize
 from . import export_data
 from . import mailer
 from .models import (
@@ -1314,6 +1315,21 @@ async def api_upload_report(
     except (ValueError, TypeError):
         error_count = len(error_lines)
     log_filename = str(data.get("log_filename") or "").strip()
+
+    # DSGVO – optionale Datenminimierung beim Import (Standard aus). Aktiviert
+    # werden Fehlerzeilen bereinigt und der Hostname pseudonymisiert, bevor sie
+    # gespeichert werden. Hardware-/TeamViewer-IDs bleiben unberührt, da sie für
+    # die Kopier-Erkennung funktional benötigt werden.
+    if _settings.anonymize_on_import:
+        fields = anonymize.anonymize_report_fields(
+            hostname=hostname, error_lines=error_lines_text,
+            hardware_id=hardware_id, teamviewer_id=teamviewer_id,
+            salt=_settings.secret_key,
+            anonymize_lines=True, pseudonymize_hostname=True,
+            pseudonymize_hardware=False,
+        )
+        hostname = fields["hostname"]
+        error_lines_text = fields["error_lines"]
 
     now = _utcnow()
 
