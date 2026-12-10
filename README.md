@@ -533,6 +533,11 @@ Typischer Ablauf für ein Release: `python scripts/release.py X.Y.Z --push`
 Release anlegen. Details in [`deploy/README.md`](deploy/README.md) und
 [`deploy/cpanel/README.md`](deploy/cpanel/README.md).
 
+**Aktuelle Version:** `v0.3.0` (DSGVO-Ausbau: automatische Löschung, vollständige
+Kundenlöschung, Datenexport Art. 15/20, Log-Anonymisierung, Login-Härtung). Siehe
+[`CHANGELOG.md`](CHANGELOG.md) und die
+[Releases-Seite](https://github.com/Obi811/Logwatch-Dashboard/releases).
+
 ## API für Apps (REST, `/api/v1`)
 
 Zusätzlich zum Web-UI (Session-Login) stellt das Dashboard eine **token-basierte

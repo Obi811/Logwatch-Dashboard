@@ -37,6 +37,7 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 
 ## ✅ Erledigt
 
+- [x] Release `v0.3.0` geschnürt (DSGVO-Ausbau) – CHANGELOG in Versionsabschnitte `[0.3.0]`/`[0.2.0]` aufgeteilt, Deploy-Archiv `logwatch-dashboard-0.3.0.tar.gz` (VM + cPanel) über die Action „Release-Archiv"
 - [x] DSGVO-Dokumentation als Unterordner `dsgvo/` (deutsch, Vorlagen – keine Rechtsberatung): Datenarten-Inventar, Datenschutzerklärung, VVT (Art. 30), anbieterneutrale Auftragsverarbeitung (Art. 28), TOM (Art. 32), Löschkonzept (Art. 5/17), Betroffenenrechte-Prozess
 - [x] cPanel-/Shared-Hosting-Kompatibilität als Hauptversion (Host Europe „WebHosting Deluxe", MariaDB/MySQL, Passenger/WSGI, Cron) für `logwatch.obitron.de` – datenbank-agnostisch (eine Codebasis für PostgreSQL + MySQL), `passenger_wsgi.py`, `deploy/cpanel/` (Anleitung, `.env.example`, Digest-Cron-Wrapper), `ALLOWED_HOSTS`/Secure-Cookie/Proxy-Header per Env, erweiterter Release-Workflow, Dialekt-Tests
 - [x] Deploypaket + Install-Guide (`deploy/install.sh`, `deploy/package.sh`, `deploy/.env.example`, `deploy/README.md`) + GitHub-Action `release.yml` (Deploy-Archiv als Release-Asset)

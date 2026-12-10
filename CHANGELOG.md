@@ -7,6 +7,8 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
+
+## [0.3.0] – 2026-12-10
 ### Hinzugefügt
 - **DSGVO – Login-Härtung (Sicherheit der Verarbeitung, Art. 32):** Neues Modul
   `app/login_guard.py` mit einem prozessinternen **Brute-Force-/Rate-Limit-Schutz**
@@ -74,6 +76,9 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
   Reiner Dokumentations-Stand; abgeleitete technische Maßnahmen (automatische
   Löschung, vollständige Kundenlöschung, Datenexport, Log-Anonymisierung,
   Login-Härtung) sind in `TODO.md` als separate Aufgaben notiert.
+
+## [0.2.0] – 2026-12-10
+### Hinzugefügt
 - **cPanel-/Shared-Hosting-Kompatibilität als Hauptversion (Host Europe
   „WebHosting Deluxe"):** Das Dashboard läuft nun aus EINER datenbank-agnostischen
   Codebasis sowohl auf der VM (PostgreSQL + systemd + nginx) als auch auf cPanel
@@ -370,5 +375,7 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 - „Laufzeiten/Uptime“ sind noch nicht umgesetzt; das Datenmodell erfasst bereits
   die nötigen Zeitstempel, damit das später ohne Schemabruch ergänzbar ist.
 
-[Unveröffentlicht]: https://github.com/Obi811/Logwatch-Dashboard/compare/v0.1.0...HEAD
+[Unveröffentlicht]: https://github.com/Obi811/Logwatch-Dashboard/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Obi811/Logwatch-Dashboard/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/Obi811/Logwatch-Dashboard/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Obi811/Logwatch-Dashboard/releases/tag/v0.1.0
