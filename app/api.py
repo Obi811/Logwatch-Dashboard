@@ -76,6 +76,8 @@ class OverviewResponse(BaseModel):
 class MachineSummary(BaseModel):
     machine_id: str
     company: str
+    teamviewer_id: str = Field("", description="TeamViewer-ID dieser Maschine "
+                                               "(leer = nicht gesetzt)")
     first_seen: Optional[datetime]
     last_seen: Optional[datetime]
     open_reports: int = Field(..., description="Offene Fehlerberichte dieser Maschine")
@@ -261,6 +263,7 @@ def api_machines(user: User = Depends(get_current_api_user),
             .where(ErrorReport.machine_id == m.machine_id)) or 0
         result.append(MachineSummary(
             machine_id=m.machine_id, company=m.company or "",
+            teamviewer_id=m.teamviewer_id or "",
             first_seen=m.first_seen, last_seen=m.last_seen,
             open_reports=open_n, total_reports=total_n,
             copy_warning=m.machine_id in warn_set,
@@ -290,6 +293,7 @@ def api_machine_detail(machine_id: str,
     open_n = sum(1 for r in reports if r.status == STATUS_OPEN)
     return MachineDetail(
         machine_id=m.machine_id, company=m.company or "",
+        teamviewer_id=m.teamviewer_id or "",
         first_seen=m.first_seen, last_seen=m.last_seen,
         open_reports=open_n, total_reports=len(reports),
         copy_warning=_machine_has_copy_warning(db, machine_id),

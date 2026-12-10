@@ -78,8 +78,9 @@ die Fehler-Historie, mögliche Raubkopien und Auswertungen.
   optionalem `customer_id` (nur bei Rolle `kunde` gesetzt – bindet das Login an
   einen Kunden).
 - `machines` – eine Maschine je `machine_id` (PK), mit `company`, `first_seen`,
-  `last_seen`, `notes` und optionalem `customer_id` (Zuordnung zu einem Kunden;
-  `NULL` = „intern", ohne Kunde).
+  `last_seen`, `notes`, `teamviewer_id` (TeamViewer-/QuickConnect-ID der Maschine,
+  admin-pflegbar bzw. optional vom Client gemeldet) und optionalem `customer_id`
+  (Zuordnung zu einem Kunden; `NULL` = „intern", ohne Kunde).
 - `customers` – Kunden/Empfänger für Benachrichtigungen: `name` (Firma) und
   `email` (beide Pflicht), `contact` (Ansprechpartner), `note`,
   `notify_on_error` (Sofort-Mail an/aus), `digest_interval`
@@ -156,6 +157,15 @@ Ein Kunde bündelt Maschinen und ist Empfänger der E-Mail-Benachrichtigungen:
 - **Maschinen zuordnen:** Jede Maschine kann genau einem Kunden zugeordnet werden
   (Dropdown). Maschinen ohne Zuordnung gelten als **intern** und lösen keine
   Kundenmails aus.
+- **Kundensuche (Techniker):** Über das Suchfeld (`?q=`) oben in der Kundenliste
+  lassen sich Kunden per Teilstring über **Name, E-Mail und Ansprechpartner**
+  filtern (case-insensitive) – gedacht für Techniker, die schnell einen Kunden
+  finden müssen.
+- **Kunden-Detailseite (`GET /customers/{id}`, nur Admin):** Ein Klick auf den
+  Kundennamen (oder die Maschinenzahl) öffnet eine Übersicht mit den Stammdaten
+  des Kunden und **allen seinen Maschinen** – jeweils mit TeamViewer-ID und Link
+  zur jeweiligen Maschinen-Detailseite. So gelangt ein Techniker vom Kunden
+  direkt zu dessen Maschinen.
 - **Test-Mail:** Button „Test-Mail senden" verschickt den aktuellen
   Sammelbericht des Kunden sofort (nützlich zum Prüfen von Vorlage und
   SMTP-Zugang).
@@ -621,7 +631,7 @@ Body:    multipart/form-data
 | `machine_id` | string (Pflicht) | Vom Betreiber vergebene Maschinen-ID. |
 | `company` | string | Firma/Kunde (wird an der Maschine gespeichert). |
 | `hardware_id` | string | Hardware-Fingerprint (Basis der Kopier-Erkennung). |
-| `teamviewer_id` | string | TeamViewer-ID (Fernwartung). |
+| `teamviewer_id` | string | TeamViewer-ID (Fernwartung). Wird am Hardware-Fingerprint **und** – sofern mitgeliefert – an der Maschine (`machines.teamviewer_id`) gespeichert; leer überschreibt die Maschinen-ID nie. |
 | `hostname` | string | Rechnername. |
 | `timestamp` | string | ISO-8601 (UTC), Zeitpunkt des Fehlers. |
 | `error_count` | int | Anzahl Fehlerzeilen. |
@@ -660,6 +670,7 @@ Body-JSON:
 |---|---|---|
 | `machine_id` | string (Pflicht) | Maschinen-ID (wie beim Report-Upload). |
 | `company` | string | Firma/Kunde (wird an der Maschine gespeichert). |
+| `teamviewer_id` | string (optional) | TeamViewer-ID der Maschine. Wird nur gesetzt, wenn mitgeliefert – überschreibt eine vorhandene ID nie mit leer. |
 | `tools` | object[] (Pflicht) | Liste der Werkzeuge (siehe unten). |
 
 Je Eintrag in `tools`:
@@ -719,6 +730,7 @@ Body-JSON:
 |---|---|---|
 | `machine_id` | string (Pflicht) | Maschinen-ID (wie beim Report-Upload). |
 | `company` | string | Firma/Kunde (wird an der Maschine gespeichert). |
+| `teamviewer_id` | string (optional) | TeamViewer-ID der Maschine. Wird nur gesetzt, wenn mitgeliefert – überschreibt eine vorhandene ID nie mit leer. |
 | `spindles` | object[] (Pflicht) | Liste der Spindeln (siehe unten). |
 
 Je Eintrag in `spindles`:
