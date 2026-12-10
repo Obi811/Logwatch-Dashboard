@@ -220,6 +220,15 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
   Release den Abschnitt „Unveröffentlicht" des CHANGELOG in einen neuen
   Versionsabschnitt überführt, `VERSION` setzt und (mit `--push`) Tag/Commit auslöst.
 
+### Behoben
+- **Release-Workflow „Release-Archiv" schlug beim Paketbau fehl:** Die
+  Inhalts-Vorschau in `deploy/package.sh` (`tar -tzf … | head`) ließ den Schritt
+  unter `set -o pipefail` mit „tar: write error" (SIGPIPE) abbrechen, sobald
+  `head` die Pipe vorzeitig schloss. Das Archiv selbst wurde korrekt erzeugt;
+  betroffen war nur die Protokollausgabe. Die Vorschau ist nun von `pipefail`
+  entkoppelt (`|| true`), der Workflow läuft durch und hängt das Archiv ans
+  Release.
+
 ### Geändert
 - **Navigationsleiste (Topbar) für Smartphones responsiv:** Die obere Leiste
   quetschte auf schmalen Viewports (iPhone) alle Navigationslinks in eine
