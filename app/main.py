@@ -33,6 +33,7 @@ from .api import router as api_router
 from .crypto import encrypt
 from .db import SessionLocal, get_db
 from .deletion import hard_delete_customer
+from . import export_data
 from . import mailer
 from .models import (
     DIGEST_INTERVALS, DIGEST_NONE, ROLE_ADMIN, ROLE_KUNDE, ROLE_USER, ROLES,
@@ -939,6 +940,57 @@ def customers_delete_hard(customer_id: int, request: Request,
           f"{result['logfiles_deleted']} Logdatei(en)).",
           "success")
     return RedirectResponse("/customers", status_code=303)
+
+
+@app.get("/customers/{customer_id}/export")
+def customers_export_json(customer_id: int,
+                          admin: User = Depends(require_admin),
+                          db: Session = Depends(get_db)):
+    """Datenexport (Betroffenenauskunft/Portabilitaet, DSGVO Art. 15/20) als JSON."""
+    data = export_data.export_customer(db, customer_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="Kunde nicht gefunden")
+    body = export_data.to_json(data)
+    filename = f"kunde-{customer_id}-export.json"
+    return Response(
+        content=body,
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/customers/{customer_id}/export.csv")
+def customers_export_csv(customer_id: int,
+                         admin: User = Depends(require_admin),
+                         db: Session = Depends(get_db)):
+    """Datenexport der Fehlerberichte eines Kunden als CSV."""
+    data = export_data.export_customer(db, customer_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="Kunde nicht gefunden")
+    body = export_data.reports_to_csv(data)
+    filename = f"kunde-{customer_id}-berichte.csv"
+    return Response(
+        content=body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/machines/{machine_id}/export")
+def machine_export_json(machine_id: str,
+                        admin: User = Depends(require_admin),
+                        db: Session = Depends(get_db)):
+    """Datenexport aller zu einer Maschine gespeicherten Daten als JSON."""
+    data = export_data.export_machine(db, machine_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="Maschine nicht gefunden")
+    body = export_data.to_json(data)
+    filename = f"maschine-{machine_id}-export.json"
+    return Response(
+        content=body,
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.post("/customers/assign-machine")
