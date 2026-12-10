@@ -13,8 +13,12 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 - [ ] E-Mail-Versand im Windows-Client entfernen (Zentralisierung im Dashboard), sobald der Dashboard-SMTP-Versand live verifiziert ist
 - [ ] Mehrere E-Mail-Empfänger pro Kunde (aktuell genau eine Adresse je Kunde)
 - [ ] Client-seitige Fehlererkennung deaktivieren (Client überträgt nur noch ins Dashboard; die Erkennung/Benachrichtigung läuft jetzt zentral über den Fehlercode-Katalog)
-- [ ] 
-- [ ] 
+- [ ] DSGVO: automatische Löschung alter Fehlerberichte/Logdateien nach Frist (Kommando + Cron/Timer analog Digest) – siehe `dsgvo/loeschkonzept.md`
+- [ ] DSGVO: vollständige Kundenlöschung inkl. Maschinen, Berichte, Logdateien (statt nur `SET NULL`); verwaiste Daten bereinigen
+- [ ] DSGVO: Datenexport je Person/Kunde (Auskunft/Portabilität, JSON/CSV) – siehe `dsgvo/betroffenenrechte.md`
+- [ ] DSGVO: Datenminimierung beim Logimport – Windows-Benutzernamen/Pfade in `log_path`/`error_lines` anonymisieren
+- [ ] DSGVO: Login-Härtung – Brute-Force-/Rate-Limit-Schutz, `SameSite`-Cookie-Attribut, optionales Audit-Log
+- [ ] DSGVO: Datenschutzerklärung + Impressum unter `logwatch.obitron.de` veröffentlichen
 
 ## 💡 Ideen / Verbesserungen
 
@@ -38,6 +42,7 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 
 ## ✅ Erledigt
 
+- [x] DSGVO-Dokumentation als Unterordner `dsgvo/` (deutsch, Vorlagen – keine Rechtsberatung): Datenarten-Inventar, Datenschutzerklärung, VVT (Art. 30), anbieterneutrale Auftragsverarbeitung (Art. 28), TOM (Art. 32), Löschkonzept (Art. 5/17), Betroffenenrechte-Prozess
 - [x] cPanel-/Shared-Hosting-Kompatibilität als Hauptversion (Host Europe „WebHosting Deluxe", MariaDB/MySQL, Passenger/WSGI, Cron) für `logwatch.obitron.de` – datenbank-agnostisch (eine Codebasis für PostgreSQL + MySQL), `passenger_wsgi.py`, `deploy/cpanel/` (Anleitung, `.env.example`, Digest-Cron-Wrapper), `ALLOWED_HOSTS`/Secure-Cookie/Proxy-Header per Env, erweiterter Release-Workflow, Dialekt-Tests
 - [x] Deploypaket + Install-Guide (`deploy/install.sh`, `deploy/package.sh`, `deploy/.env.example`, `deploy/README.md`) + GitHub-Action `release.yml` (Deploy-Archiv als Release-Asset)
 - [x] Interner Login (bcrypt, Session-Cookie)

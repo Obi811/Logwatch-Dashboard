@@ -8,6 +8,19 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 
 ## [Unveröffentlicht]
 ### Hinzugefügt
+- **DSGVO-Dokumentation (`dsgvo/`):** neuer Unterordner mit deutschsprachigen
+  Vorlagen/Arbeitshilfen zum Datenschutz – ausdrücklich **keine Rechtsberatung**
+  (Hinweis in jeder Datei). Enthält: Inventar der verarbeiteten personenbezogenen
+  Daten (`datenarten.md`), Datenschutzerklärung-Vorlage
+  (`datenschutzerklaerung.md`), Verzeichnis von Verarbeitungstätigkeiten (VVT,
+  Art. 30; `verzeichnis-verarbeitungstaetigkeiten.md`), **anbieterneutrale**
+  Auftragsverarbeitung (Art. 28; `auftragsverarbeitung.md` – Host Europe nur als
+  ein möglicher Kandidat, finaler Anbieter offen), technische/organisatorische
+  Maßnahmen (TOM, Art. 32; `tom.md`), Aufbewahrungs-/Löschkonzept (Art. 5/17;
+  `loeschkonzept.md`) und Prozess für Betroffenenrechte (`betroffenenrechte.md`).
+  Reiner Dokumentations-Stand; abgeleitete technische Maßnahmen (automatische
+  Löschung, vollständige Kundenlöschung, Datenexport, Log-Anonymisierung,
+  Login-Härtung) sind in `TODO.md` als separate Aufgaben notiert.
 - **cPanel-/Shared-Hosting-Kompatibilität als Hauptversion (Host Europe
   „WebHosting Deluxe"):** Das Dashboard läuft nun aus EINER datenbank-agnostischen
   Codebasis sowohl auf der VM (PostgreSQL + systemd + nginx) als auch auf cPanel

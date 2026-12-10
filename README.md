@@ -527,10 +527,22 @@ Platte, Mainboard-Tausch) erzeugen ebenfalls eine neue Hardware-ID. Die Warnung
 zeigt alle beteiligten Hardware-IDs samt Zeitpunkten, damit ein Mensch den Fall
 bewerten kann.
 
+## Datenschutz / DSGVO
+
+Datenschutz-Dokumentation (deutsch) liegt im Ordner [`dsgvo/`](dsgvo/) – siehe
+die [Übersicht dort](dsgvo/README.md). Enthalten sind u. a. Datenarten-Inventar,
+Datenschutzerklärung, Verzeichnis von Verarbeitungstätigkeiten (Art. 30),
+anbieterneutrale Auftragsverarbeitung (Art. 28), technische/organisatorische
+Maßnahmen (Art. 32), Lösch­konzept und der Prozess für Betroffenenrechte.
+
+> ⚠️ Es handelt sich um **Vorlagen/Arbeitshilfen, keine Rechtsberatung** –
+> vor dem Produktiveinsatz fachkundig prüfen lassen.
+
 ## Projektpflege
 
 - **Versionen/Änderungen:** siehe [`CHANGELOG.md`](CHANGELOG.md) (Semantische Versionierung).
 - **Offene Aufgaben/Ideen:** siehe [`TODO.md`](TODO.md).
+- **Datenschutz/DSGVO:** siehe [`dsgvo/`](dsgvo/).
 
 Konvention: Bei jeder Änderung werden `CHANGELOG.md`, `TODO.md` und diese
 `README.md` mitgepflegt.
