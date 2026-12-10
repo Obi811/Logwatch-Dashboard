@@ -8,6 +8,16 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 
 ## [Unveröffentlicht]
 ### Hinzugefügt
+- **DSGVO – Vollständige (harte) Kundenlöschung (Recht auf Löschung, Art. 17):**
+  Zusätzlich zur bisherigen Standardlöschung (entkoppelt Maschinen/Logins per
+  `SET NULL`, behält die Berichte) gibt es jetzt eine bewusste Admin-Aktion, die
+  einen Kunden **vollständig** entfernt: inklusive seiner Maschinen, deren
+  Fehlerberichte, Kommentare, Hardware-Fingerprints und der Logdateien auf der
+  Platte. Umgesetzt als eigener Endpoint `POST /customers/{id}/delete-hard`
+  (Löschlogik in `app/deletion.py`, testbar) und als getrennter Button
+  „Vollständig löschen" mit deutlicher Sicherheitsabfrage in der
+  Kundenverwaltung. Kunden-Login-Konten werden dabei nur entkoppelt, nicht
+  gelöscht. Das bisherige `SET-NULL`-Verhalten bleibt unverändert der Standard.
 - **DSGVO – Automatische Löschung alter Fehlerberichte (Aufbewahrungsfrist):**
   Neue konfigurierbare Aufbewahrungsdauer über die Umgebungsvariable
   `ERROR_REPORT_RETENTION_DAYS` (Standard `0` = unbegrenzt/deaktiviert → das
