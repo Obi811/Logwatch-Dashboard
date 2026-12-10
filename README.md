@@ -312,6 +312,32 @@ Der Timer läuft täglich um 03:30 Uhr; gelöscht wird nur, wenn
 30 3 * * * cd /pfad/zum/logwatch-dashboard && /pfad/zum/logwatch-dashboard/venv/bin/python -m app.purge_reports >> logs/retention.log 2>&1
 ```
 
+## Daten-Anonymisierung (DSGVO)
+
+Zur **Datenminimierung** (Art. 5 DSGVO) lassen sich identifizierende Angaben in
+Fehlerberichten entschärfen – **anonymisieren** (unwiederbringlich ersetzen:
+Windows-Benutzernamen/-Pfade, IP-Adressen, E-Mail-Adressen im Freitext) bzw.
+**pseudonymisieren** (deterministisches, gesalzenes Kürzel: Hostnamen, optional
+Hardware-/TeamViewer-IDs). Die Logik liegt in `app/anonymize.py`.
+
+**Beim Import (optional, Standard aus):** Ist `ANONYMIZE_ON_IMPORT=1` gesetzt,
+werden eingehende Fehlerzeilen bereinigt und Hostnamen pseudonymisiert, bevor sie
+gespeichert werden. Standard `0` → das bisherige Verhalten (Rohdaten) bleibt
+unverändert. Hardware-/TeamViewer-IDs bleiben unberührt, da sie für die
+Kopier-Erkennung benötigt werden.
+
+**Nachträglich (bestehende Daten):** Das Kommando bereinigt bereits gespeicherte
+Berichte und Fingerprints:
+
+```bash
+python -m app.anonymize_reports --dry-run          # nur anzeigen, was geändert würde
+python -m app.anonymize_reports                     # Fehlerzeilen bereinigen + Hostnamen pseudonymisieren
+python -m app.anonymize_reports --pseudonymize-hardware  # zusätzlich Hardware-/TeamViewer-IDs
+```
+
+Als Salz dient der `SECRET_KEY`, damit Pseudonyme stabil, aber ohne Kenntnis des
+Schlüssels nicht rückführbar sind.
+
 ## Projektstruktur
 
 ```
@@ -369,6 +395,7 @@ Siehe `.env.example`. Die echte `.env` wird **nicht** eingecheckt.
 | `SESSION_COOKIE_SECURE` | (optional) Session-Cookie nur über HTTPS senden (`1`/`0`, Standard `0`). Hinter HTTPS (cPanel/Produktiv) auf `1` setzen. HTTPS wird über die Proxy-Header (`X-Forwarded-Proto`) erkannt. |
 | `UPLOAD_DIR` | (optional) Verzeichnis für Logdateien (Standard `data/uploads`). |
 | `ERROR_REPORT_RETENTION_DAYS` | (optional) Aufbewahrungsfrist für Fehlerberichte in Tagen (DSGVO-Löschkonzept). Standard `0` = **unbegrenzt/deaktiviert** (es wird nichts automatisch gelöscht). Werte > 0 aktivieren die automatische Löschung von Fehlerberichten (samt Logdateien und Kommentaren), die älter als die Frist sind. Siehe Abschnitt „Automatische Löschung alter Fehlerberichte". |
+| `ANONYMIZE_ON_IMPORT` | (optional) DSGVO-Datenminimierung beim Logimport. Standard `0` = **aus** (Rohdaten werden gespeichert, bisheriges Verhalten). `1`/`true` bereinigt eingehende Fehlerzeilen (Benutzernamen/Pfade, IP, E-Mail) und pseudonymisiert Hostnamen vor dem Speichern. Siehe Abschnitt „Daten-Anonymisierung". |
 | `GITHUB_PAT` | (optional) GitHub-Token für den Update-Hinweis. Nur nötig, wenn das Dashboard-Repo **privat** ist. Wird nie geloggt. |
 | `UPDATE_CHECK_ENABLED` | (optional) Update-Hinweis an/aus (Standard `1`). Auf `0` setzen, um die GitHub-Abfrage abzuschalten. |
 | `API_CORS_ORIGINS` | (optional) Erlaubte Ursprünge (Origins) für die App-/REST-API, komma-separiert. Standard `*` (jeder Ursprung). Für den Produktivbetrieb eng setzen, z.B. `https://app.example.com,https://admin.example.com`. |

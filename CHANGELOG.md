@@ -8,6 +8,18 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 
 ## [Unveröffentlicht]
 ### Hinzugefügt
+- **DSGVO – Log-/Daten-Anonymisierung (Datenminimierung, Art. 5):** Neues Modul
+  `app/anonymize.py` mit konfigurierbaren Funktionen zum **Anonymisieren**
+  (Windows-Benutzernamen/-Pfade, IP-Adressen, E-Mail-Adressen in Freitext) und
+  **Pseudonymisieren** (deterministisch, gesalzen) von Hostnamen und optional
+  Hardware-/TeamViewer-IDs. Optionaler **Import-Hook** über die neue
+  Umgebungsvariable `ANONYMIZE_ON_IMPORT` (Standard `0` = aus → bestehendes
+  Verhalten unverändert): ist er aktiv, werden Fehlerzeilen bereinigt und
+  Hostnamen schon beim Upload pseudonymisiert. Zusätzlich ein cron-/timer-fähiges
+  Kommando `python -m app.anonymize_reports` (`--dry-run`, `--no-lines`,
+  `--no-hostname`, `--pseudonymize-hardware`), das bereits gespeicherte Berichte
+  nachträglich bereinigt. Alles testabgedeckt; Hardware-/TeamViewer-IDs bleiben
+  standardmäßig unberührt, da sie für die Kopier-Erkennung benötigt werden.
 - **DSGVO – Datenexport (Betroffenenauskunft / Datenportabilität, Art. 15/20):**
   Neue Admin-Funktion, die alle zu einem Kunden bzw. einer Maschine gespeicherten
   Daten strukturiert exportiert. Endpoints `GET /customers/{id}/export` (JSON,

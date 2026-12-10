@@ -81,6 +81,16 @@ class Settings:
         if self.error_report_retention_days < 0:
             self.error_report_retention_days = 0
 
+        # DSGVO – Datenminimierung beim Logimport (Art. 5). Standard aus: das
+        # bisherige Verhalten (Rohdaten werden gespeichert) bleibt unverändert.
+        # Aktiviert (ANONYMIZE_ON_IMPORT=1), werden beim Import die Fehlerzeilen
+        # (Windows-Benutzernamen/Pfade, IP-Adressen, E-Mails) bereinigt und der
+        # Hostname pseudonymisiert, bevor sie gespeichert werden.
+        self.anonymize_on_import = (
+            os.environ.get("ANONYMIZE_ON_IMPORT", "0").strip().lower()
+            in ("1", "true", "yes", "on")
+        )
+
         upload_dir = os.environ.get("UPLOAD_DIR", os.path.join(_PROJECT_ROOT, "data", "uploads"))
         if not os.path.isabs(upload_dir):
             upload_dir = os.path.join(_PROJECT_ROOT, upload_dir)
