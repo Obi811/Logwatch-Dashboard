@@ -66,21 +66,21 @@ jobs:
 
       - name: Archiv an Release anhängen (Tag-Push)
         if: github.event_name == 'push' && github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: ${{ steps.build.outputs.archive }}
           generate_release_notes: true
 
       - name: Archiv an bestehendes Release anhängen (Release veröffentlicht)
         if: github.event_name == 'release'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.event.release.tag_name }}
           files: ${{ steps.build.outputs.archive }}
 
       - name: Archiv als Build-Artefakt (manueller Lauf)
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: logwatch-dashboard-deploy
           path: ${{ steps.build.outputs.archive }}
