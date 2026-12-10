@@ -23,6 +23,8 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from .auth import (
     current_user, hash_password, login_user, logout_user, verify_password,
@@ -53,7 +55,15 @@ app = FastAPI(
     redoc_url="/redoc",
     openapi_url="/openapi.json",
 )
-app.add_middleware(SessionMiddleware, secret_key=_settings.secret_key, max_age=60 * 60 * 12)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=_settings.secret_key,
+    max_age=60 * 60 * 12,
+    # Secure-Flag für das Session-Cookie (nur über HTTPS senden). Hinter HTTPS
+    # (cPanel/Produktiv) via SESSION_COOKIE_SECURE=1 aktivieren; Default aus,
+    # damit lokaler/HTTP-Zugriff (z.B. VM-Healthcheck) weiter funktioniert.
+    https_only=_settings.session_cookie_secure,
+)
 
 # CORS für die App-/REST-API: erlaubt Zugriff aus einer mobilen App o.ä. von einer
 # anderen Origin. Erlaubte Origins über API_CORS_ORIGINS konfigurierbar.
@@ -64,6 +74,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Proxy-Header auswerten (X-Forwarded-Proto/-For): sorgt dafür, dass hinter einem
+# Reverse-Proxy (nginx auf der VM) bzw. hinter Apache/Passenger (cPanel) das
+# korrekte Schema (https) erkannt wird – wichtig für absolute URLs und das
+# Secure-Cookie-Verhalten. trusted_hosts="*", da der direkte Peer immer der
+# vorgelagerte, vertrauenswürdige Proxy ist.
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
+
+# Schutz gegen Host-Header-Spoofing. Standard "*" (alle Hosts) erhält das
+# bisherige Verhalten; produktiv über ALLOWED_HOSTS einschränken.
+if _settings.allowed_hosts != ["*"]:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=_settings.allowed_hosts)
 
 # App-/REST-API (JSON, Token-Auth) einhängen.
 app.include_router(api_router)

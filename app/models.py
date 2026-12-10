@@ -10,7 +10,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from sqlalchemy import (
-    Boolean, String, Text, Integer, DateTime, ForeignKey, Index, UniqueConstraint, func,
+    Boolean, String, Text, Integer, DateTime, ForeignKey, Index, UniqueConstraint,
+    func, true, false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -100,7 +101,7 @@ class Customer(Base):
 
     # Sofort-Benachrichtigung bei neuem Fehler einer zugeordneten Maschine.
     notify_on_error: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=True, server_default="true")
+        Boolean, nullable=False, default=True, server_default=true())
     # Sammelversand-Intervall: "none" | "weekly" | "monthly".
     digest_interval: Mapped[str] = mapped_column(
         String(20), nullable=False, default=DIGEST_NONE, server_default=DIGEST_NONE)
@@ -273,10 +274,10 @@ class ErrorCode(Base):
 
     # Kern-Flag: Benachrichtigt/reagiert das Dashboard bei diesem Fehler?
     notify: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default="false")
+        Boolean, nullable=False, default=False, server_default=false())
     # Ist der Katalogeintrag aktiv (soft-delete / ausblenden ohne Löschen)?
     active: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=True, server_default="true")
+        Boolean, nullable=False, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow)
 

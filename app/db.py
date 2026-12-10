@@ -34,8 +34,22 @@ if _url.startswith("postgresql"):
         connect_args=_connect_args,
         future=True,
     )
+elif _url.startswith("mysql"):
+    # MySQL/MariaDB (cPanel/Shared Hosting, z.B. Host Europe). Kleiner Pool, da
+    # Shared-DBs oft wenige gleichzeitige Verbindungen erlauben. pool_recycle
+    # unter dem üblichen wait_timeout, damit "MySQL server has gone away"
+    # vermieden wird. charset=utf8mb4 kommt bereits aus settings.sqlalchemy_url.
+    engine = create_engine(
+        _url,
+        pool_size=5,
+        max_overflow=5,
+        pool_pre_ping=True,
+        pool_recycle=280,        # < typischer wait_timeout (oft 300s) auf Shared Hosting
+        connect_args={"connect_timeout": 15},
+        future=True,
+    )
 else:
-    # Fallback (z.B. SQLite in Tests): ohne Postgres-spezifische Optionen.
+    # Fallback (z.B. SQLite in Tests): ohne DB-spezifische Optionen.
     engine = create_engine(_url, pool_pre_ping=True, future=True)
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
