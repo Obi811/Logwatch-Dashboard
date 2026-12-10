@@ -69,6 +69,18 @@ class Settings:
         sec = os.environ.get("SMTP_SECURITY", "starttls").strip().lower()
         self.smtp_security = sec if sec in ("starttls", "ssl", "none") else "starttls"
 
+        # Aufbewahrungsdauer für Fehlerberichte in Tagen (DSGVO-Löschkonzept).
+        # 0 (Standard) = unbegrenzt / Funktion deaktiviert → bestehendes Verhalten
+        # bleibt unverändert. Werte > 0 aktivieren die automatische Löschung von
+        # Fehlerberichten (und deren Logdateien), die älter als die Frist sind.
+        try:
+            self.error_report_retention_days = int(
+                os.environ.get("ERROR_REPORT_RETENTION_DAYS", "0") or "0")
+        except (ValueError, TypeError):
+            self.error_report_retention_days = 0
+        if self.error_report_retention_days < 0:
+            self.error_report_retention_days = 0
+
         upload_dir = os.environ.get("UPLOAD_DIR", os.path.join(_PROJECT_ROOT, "data", "uploads"))
         if not os.path.isabs(upload_dir):
             upload_dir = os.path.join(_PROJECT_ROOT, upload_dir)
