@@ -13,7 +13,6 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 - [ ] E-Mail-Versand im Windows-Client entfernen (Zentralisierung im Dashboard), sobald der Dashboard-SMTP-Versand live verifiziert ist
 - [ ] Mehrere E-Mail-Empfänger pro Kunde (aktuell genau eine Adresse je Kunde)
 - [ ] Client-seitige Fehlererkennung deaktivieren (Client überträgt nur noch ins Dashboard; die Erkennung/Benachrichtigung läuft jetzt zentral über den Fehlercode-Katalog)
-- [ ] DSGVO: Datenexport je Person/Kunde (Auskunft/Portabilität, JSON/CSV) – siehe `dsgvo/betroffenenrechte.md`
 - [ ] DSGVO: Datenminimierung beim Logimport – Windows-Benutzernamen/Pfade in `log_path`/`error_lines` anonymisieren
 - [ ] DSGVO: Login-Härtung – Brute-Force-/Rate-Limit-Schutz, `SameSite`-Cookie-Attribut, optionales Audit-Log
 - [ ] DSGVO: Datenschutzerklärung + Impressum unter `logwatch.obitron.de` veröffentlichen
@@ -56,6 +55,7 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 - [x] Sicherheits-Audit der Abhängigkeiten per `pip-audit` (CI-Workflow `Security-Audit`)
 - [x] Automatisierte Doku-Pflege: Release-Skript `scripts/release.py`
 - [x] Benutzerverwaltung im UI (Konten anlegen, Passwort ändern, löschen) unter `/users`
+- [x] DSGVO: Datenexport je Kunde/Maschine (Auskunft/Portabilität) als JSON/CSV (`GET /customers/{id}/export(.csv)`, `GET /machines/{id}/export`, `app/export_data.py`) – siehe `dsgvo/betroffenenrechte.md`
 - [x] DSGVO: vollständige (harte) Kundenlöschung inkl. Maschinen, Berichte, Kommentare, Fingerprints und Logdateien (`POST /customers/{id}/delete-hard`, `app/deletion.py`, getrennter Button mit Bestätigung) – bisheriges `SET-NULL`-Verhalten bleibt Standard
 - [x] DSGVO: automatische Löschung alter Fehlerberichte/Logdateien nach Frist (`ERROR_REPORT_RETENTION_DAYS`, `app/retention.py`, Kommando `python -m app.purge_reports`, systemd-Units `logwatch-retention.service`/`.timer`) – siehe `dsgvo/loeschkonzept.md`
 - [x] Versions-/Update-Hinweis (GitHub-Release-Prüfung, Variante 1)

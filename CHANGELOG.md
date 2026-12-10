@@ -8,6 +8,14 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 
 ## [Unveröffentlicht]
 ### Hinzugefügt
+- **DSGVO – Datenexport (Betroffenenauskunft / Datenportabilität, Art. 15/20):**
+  Neue Admin-Funktion, die alle zu einem Kunden bzw. einer Maschine gespeicherten
+  Daten strukturiert exportiert. Endpoints `GET /customers/{id}/export` (JSON,
+  inkl. Maschinen, Fehlerberichten, Kommentaren, Hardware-Fingerprints und
+  verknüpften Login-Konten – **ohne** Passwort-Hashes), `GET /customers/{id}/export.csv`
+  (flache Berichtsliste als CSV) sowie `GET /machines/{id}/export` (JSON je
+  Maschine). In der Kundenverwaltung stehen dafür die Links „Export JSON" und
+  „Export CSV". Löschlogik/Aufbereitung in `app/export_data.py` (testbar).
 - **DSGVO – Vollständige (harte) Kundenlöschung (Recht auf Löschung, Art. 17):**
   Zusätzlich zur bisherigen Standardlöschung (entkoppelt Maschinen/Logins per
   `SET NULL`, behält die Berichte) gibt es jetzt eine bewusste Admin-Aktion, die

@@ -164,6 +164,16 @@ Ein Kunde bündelt Maschinen und ist Empfänger der E-Mail-Benachrichtigungen:
   Kunden aus. Dieser sieht dann nur die Daten seiner Maschinen (siehe „Rollen &
   Rechte"). Kunden, die sich **nicht** einloggen, brauchen nur den
   Kunden-Datensatz (reine E-Mail-Empfänger).
+- **Datenexport (DSGVO, Art. 15/20):** Über die Links **„Export JSON"** und
+  **„Export CSV"** lassen sich alle zu einem Kunden gespeicherten Daten
+  herunterladen – für eine Betroffenenauskunft bzw. Datenportabilität. Der
+  JSON-Export (`GET /customers/{id}/export`) enthält die Stammdaten des Kunden,
+  verknüpfte Login-Konten (Benutzername/Rolle, **ohne** Passwort-Hashes), alle
+  zugeordneten Maschinen inkl. deren Fehlerberichten, Kommentaren und
+  Hardware-Fingerprints. Der CSV-Export (`GET /customers/{id}/export.csv`) liefert
+  eine flache Liste der Fehlerberichte. Zusätzlich gibt es den maschinenbezogenen
+  Export `GET /machines/{id}/export` (JSON). Alle Export-Endpunkte sind
+  Admin-geschützt.
 
 > **Oberfläche:** Das **gesamte** Dashboard nutzt die verfügbare Seitenbreite
 > und ist durchgängig responsiv. Die Admin-Seiten (`/customers`, `/users`,

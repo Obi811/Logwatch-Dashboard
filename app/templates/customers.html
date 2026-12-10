@@ -104,6 +104,8 @@ für einen Kunden wird in der <a href="/users">Benutzerverwaltung</a> über die 
                 onsubmit="return confirm('Jetzt einen Sammelbericht an „{{ row.c.name }}“ senden?');">
             <button type="submit" class="btn small">Test-Mail senden</button>
           </form>
+          <a class="btn small" href="/customers/{{ row.c.id }}/export" title="Datenauskunft (DSGVO) als JSON herunterladen">Export JSON</a>
+          <a class="btn small" href="/customers/{{ row.c.id }}/export.csv" title="Fehlerberichte als CSV herunterladen">Export CSV</a>
           <form class="inline" method="post" action="/customers/{{ row.c.id }}/delete"
                 onsubmit="return confirm('Kunde „{{ row.c.name }}“ wirklich löschen? Maschinen werden intern.');">
             <button type="submit" class="btn small danger">Löschen</button>
