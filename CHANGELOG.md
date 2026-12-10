@@ -220,6 +220,12 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
   Release den Abschnitt „Unveröffentlicht" des CHANGELOG in einen neuen
   Versionsabschnitt überführt, `VERSION` setzt und (mit `--push`) Tag/Commit auslöst.
 
+### Geändert
+- Abhängigkeiten aktualisiert (Dependabot, 8 Pakete): `fastapi` (>=0.165.2),
+  `uvicorn[standard]` (>=0.55.0), `sqlalchemy` (>=2.1.10), `PyMySQL` (>=1.2.4),
+  `a2wsgi` (>=1.10.11), `bcrypt` (>=5.1.0), `requests` (>=2.34.2) und
+  `cryptography` (>=51.0.1). Tests und Sicherheits-Audit (pip-audit) grün.
+
 ### Behoben
 - **Release-Workflow „Release-Archiv" schlug beim Paketbau fehl:** Die
   Inhalts-Vorschau in `deploy/package.sh` (`tar -tzf … | head`) ließ den Schritt
