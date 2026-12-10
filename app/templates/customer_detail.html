@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Kunde {{ customer.name }} – LogWatch Dashboard{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/customers">&larr; Kunden</a></p>
+<h1>Kunde: {{ customer.name }}</h1>
+
+<div class="detail-grid">
+<div class="detail-aside">
+<table class="kv">
+  <tr><th>Name / Firma</th><td>{{ customer.name }}</td></tr>
+  <tr><th>E-Mail</th><td>{{ customer.email }}</td></tr>
+  {% if customer.contact %}<tr><th>Ansprechpartner</th><td>{{ customer.contact }}</td></tr>{% endif %}
+  <tr><th>Versand-Intervall</th><td>
+    {% if customer.digest_interval == "weekly" %}Wöchentlich
+    {% elif customer.digest_interval == "monthly" %}Monatlich
+    {% else %}Kein automatischer Versand{% endif %}</td></tr>
+  <tr><th>Sofort-Mail bei Fehler</th><td>{% if customer.notify_on_error %}an{% else %}aus{% endif %}</td></tr>
+  {% if customer.note %}<tr><th>Notiz</th><td>{{ customer.note }}</td></tr>{% endif %}
+</table>
+<p style="margin-top:10px;">
+  <a class="btn small" href="/customers/{{ customer.id }}/export" title="Datenauskunft (DSGVO) als JSON">Export JSON</a>
+  <a class="btn small" href="/customers/{{ customer.id }}/export.csv" title="Fehlerberichte als CSV">Export CSV</a>
+</p>
+{% if logins %}
+<h3 style="margin-top:16px;">Dashboard-Logins ({{ logins|length }})</h3>
+<ul class="muted">
+  {% for u in logins %}<li>{{ u.username }}</li>{% endfor %}
+</ul>
+{% endif %}
+</div>
+
+<div class="detail-main">
+<h2>Maschinen dieses Kunden ({{ rows|length }})</h2>
+{% if rows %}
+<div class="table-wrap">
+<table class="grid">
+  <thead><tr>
+    <th>Maschinen-ID</th><th>Firma (Client)</th><th>TeamViewer-ID</th>
+    <th>Zuletzt gesehen</th><th>Offen</th><th>Gesamt</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td><a href="/machines/{{ row.m.machine_id }}">{{ row.m.machine_id }}</a></td>
+      <td>{{ row.m.company or "—" }}</td>
+      <td class="mono">{{ row.m.teamviewer_id or "—" }}</td>
+      <td>{{ row.m.last_seen.strftime("%d.%m.%Y %H:%M") }}</td>
+      <td>{% if row.open %}<span class="badge open">{{ row.open }}</span>{% else %}0{% endif %}</td>
+      <td>{{ row.total }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">Diesem Kunden sind noch keine Maschinen zugeordnet. Die Zuordnung
+erfolgt in der <a href="/customers">Kundenübersicht</a>.</p>
+{% endif %}
+</div>
+</div>
+{% endblock %}

@@ -47,6 +47,11 @@ für einen Kunden wird in der <a href="/users">Benutzerverwaltung</a> über die 
 <div class="admin-main">
 <section class="panel">
   <h2>Vorhandene Kunden ({{ rows|length }})</h2>
+  <form class="filterbar" method="get" action="/customers">
+    <input type="text" name="q" value="{{ q }}" placeholder="Suche nach Name, Firma oder E-Mail">
+    <button class="btn" type="submit">Suchen</button>
+    {% if q %}<a class="btn ghost" href="/customers">Zurücksetzen</a>{% endif %}
+  </form>
   {% if rows %}
   <table class="grid">
     <thead>
@@ -56,9 +61,9 @@ für einen Kunden wird in der <a href="/users">Benutzerverwaltung</a> über die 
     <tbody>
     {% for row in rows %}
       <tr>
-        <td>{{ row.c.name }}{% if row.c.contact %}<br><span class="muted">{{ row.c.contact }}</span>{% endif %}</td>
+        <td><a href="/customers/{{ row.c.id }}">{{ row.c.name }}</a>{% if row.c.contact %}<br><span class="muted">{{ row.c.contact }}</span>{% endif %}</td>
         <td>{{ row.c.email }}</td>
-        <td>{{ row.machines }}</td>
+        <td><a href="/customers/{{ row.c.id }}">{{ row.machines }}</a></td>
         <td>{{ row.logins }}</td>
         <td>
           {% if row.c.digest_interval == "weekly" %}Wöchentlich

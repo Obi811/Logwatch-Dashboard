@@ -15,10 +15,23 @@
 <div class="detail-aside">
 <table class="kv">
   <tr><th>Firma / Kunde</th><td>{{ machine.company or "—" }}</td></tr>
+  <tr><th>TeamViewer-ID</th><td class="mono">{{ machine.teamviewer_id or "—" }}</td></tr>
   <tr><th>Erstmals gesehen</th><td>{{ machine.first_seen.strftime("%d.%m.%Y %H:%M") }}</td></tr>
   <tr><th>Zuletzt gesehen</th><td>{{ machine.last_seen.strftime("%d.%m.%Y %H:%M") }}</td></tr>
   {% if machine.notes %}<tr><th>Notizen</th><td>{{ machine.notes }}</td></tr>{% endif %}
 </table>
+{% if is_admin %}
+<form method="post" action="/machines/{{ machine.machine_id }}/teamviewer-id"
+      class="userform" style="margin-top:10px;" autocomplete="off">
+  <label>TeamViewer-ID
+    <input type="text" name="teamviewer_id" value="{{ machine.teamviewer_id or '' }}"
+           maxlength="64" placeholder="z. B. 123 456 789">
+  </label>
+  <button class="btn small" type="submit">TeamViewer-ID speichern</button>
+  <p class="muted" style="margin-top:4px;">Für den schnellen Fernzugriff durch
+    Techniker. Leer lassen und speichern, um sie zu entfernen.</p>
+</form>
+{% endif %}
 </div>
 <div class="detail-main">
 <h2>Bekannte Hardware ({{ fingerprints|length }})</h2>

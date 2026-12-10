@@ -152,6 +152,13 @@ class Machine(Base):
         Integer, ForeignKey("customers.id", ondelete="SET NULL"), nullable=True)
     customer: Mapped["Customer | None"] = relationship(back_populates="machines")
 
+    # TeamViewer-ID dieser Maschine (vom Admin pflegbar, optional vom Client
+    # gemeldet). Dient dem Techniker für den schnellen Fernzugriff. Leer = nicht
+    # gesetzt. Dies ist bewusst ein maschinenweiter Wert – getrennt von der je
+    # Hardware gemeldeten TeamViewer-ID im Fingerprint.
+    teamviewer_id: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="", server_default="")
+
     # Quittierung einer Kopier-Warnung (für die App-/REST-API). Ist ein Zeitpunkt
     # gesetzt, gilt die Kopier-Warnung dieser Maschine als quittiert.
     copy_warning_ack_at: Mapped[datetime | None] = mapped_column(

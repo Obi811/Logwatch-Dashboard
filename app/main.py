@@ -666,6 +666,25 @@ def machine_set_notify_tool_runtime(machine_id: str, request: Request,
     return RedirectResponse(f"/machines/{machine_id}", status_code=303)
 
 
+@app.post("/machines/{machine_id}/teamviewer-id")
+def machine_set_teamviewer_id(machine_id: str, request: Request,
+                              teamviewer_id: str = Form(""),
+                              admin: User = Depends(require_admin),
+                              db: Session = Depends(get_db)):
+    """Setzt/ändert die TeamViewer-ID einer Maschine (nur Admin)."""
+    machine = db.get(Machine, machine_id)
+    if machine is None:
+        raise HTTPException(status_code=404, detail="Maschine nicht gefunden")
+    value = (teamviewer_id or "").strip()[:64]
+    machine.teamviewer_id = value
+    db.commit()
+    if value:
+        flash(request, "TeamViewer-ID gespeichert.", "success")
+    else:
+        flash(request, "TeamViewer-ID entfernt.", "success")
+    return RedirectResponse(f"/machines/{machine_id}", status_code=303)
+
+
 # ----------------------------------------------------------------------------
 # Fehlerberichte (Historie)
 # ----------------------------------------------------------------------------
@@ -919,8 +938,18 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 @app.get("/customers", response_class=HTMLResponse)
 def customers_list(request: Request, admin: User = Depends(require_admin),
-                   db: Session = Depends(get_db)):
-    customers = db.execute(select(Customer).order_by(Customer.name)).scalars().all()
+                   q: str = "", db: Session = Depends(get_db)):
+    # Techniker-Suche: Teilstring (case-insensitive) über Name, Firma-Kontakt
+    # und E-Mail. Leeres q = alle Kunden.
+    stmt = select(Customer).order_by(Customer.name)
+    query = (q or "").strip()
+    if query:
+        like = f"%{query}%"
+        stmt = stmt.where(
+            Customer.name.ilike(like)
+            | Customer.email.ilike(like)
+            | Customer.contact.ilike(like))
+    customers = db.execute(stmt).scalars().all()
     rows = []
     for c in customers:
         machine_count = db.scalar(
@@ -929,11 +958,43 @@ def customers_list(request: Request, admin: User = Depends(require_admin),
         login_count = db.scalar(
             select(func.count(User.id)).where(User.customer_id == c.id)) or 0
         rows.append({"c": c, "machines": machine_count, "logins": login_count})
+    # Alle Kunden (ungefiltert) für die Zuordnungs-Dropdowns.
+    all_customers = db.execute(select(Customer).order_by(Customer.name)).scalars().all()
     # Alle Maschinen für die Zuordnungs-Dropdowns (inkl. aktuell zugeordneter Kunde).
     machines = db.execute(select(Machine).order_by(Machine.machine_id)).scalars().all()
     return templates.TemplateResponse(request, "customers.html", _ctx(
         request, admin.username, rows=rows, machines=machines,
-        customers=customers, DIGEST_INTERVALS=DIGEST_INTERVALS))
+        customers=all_customers, q=query, DIGEST_INTERVALS=DIGEST_INTERVALS))
+
+
+@app.get("/customers/{customer_id}", response_class=HTMLResponse)
+def customer_detail(customer_id: int, request: Request,
+                    admin: User = Depends(require_admin),
+                    db: Session = Depends(get_db)):
+    """Kunden-Detailseite: zeigt alle Maschinen des Kunden mit Link zur Maschine."""
+    customer = db.get(Customer, customer_id)
+    if customer is None:
+        raise HTTPException(status_code=404, detail="Kunde nicht gefunden")
+    machines = db.execute(
+        select(Machine)
+        .where(Machine.customer_id == customer_id)
+        .order_by(Machine.machine_id)
+    ).scalars().all()
+    rows = []
+    for m in machines:
+        open_n = db.scalar(
+            select(func.count(ErrorReport.id))
+            .where(ErrorReport.machine_id == m.machine_id)
+            .where(ErrorReport.status == STATUS_OPEN)) or 0
+        total_n = db.scalar(
+            select(func.count(ErrorReport.id))
+            .where(ErrorReport.machine_id == m.machine_id)) or 0
+        rows.append({"m": m, "open": open_n, "total": total_n})
+    logins = db.execute(
+        select(User).where(User.customer_id == customer_id).order_by(User.username)
+    ).scalars().all()
+    return templates.TemplateResponse(request, "customer_detail.html", _ctx(
+        request, admin.username, customer=customer, rows=rows, logins=logins))
 
 
 def _validate_customer_form(request: Request, name: str, email: str,
@@ -1445,6 +1506,10 @@ async def api_upload_report(
         machine.last_seen = now
         if company:
             machine.company = company
+    # TeamViewer-ID an der Maschine nur setzen/aktualisieren, wenn mitgeliefert
+    # (nie mit leer überschreiben).
+    if teamviewer_id:
+        machine.teamviewer_id = teamviewer_id[:64]
 
     # 4) Hardware-Fingerprint upserten (eindeutig je machine_id + hardware_id)
     if hardware_id:
@@ -1568,6 +1633,7 @@ async def api_upload_tool_runtimes(
         raise HTTPException(status_code=400, detail="machine_id fehlt")
 
     company = str(data.get("company") or "").strip()
+    teamviewer_id = str(data.get("teamviewer_id") or "").strip()
     tools = data.get("tools")
     if not isinstance(tools, list):
         raise HTTPException(status_code=400, detail="'tools' muss eine Liste sein")
@@ -1585,6 +1651,9 @@ async def api_upload_tool_runtimes(
         machine.last_seen = now
         if company:
             machine.company = company
+    # TeamViewer-ID nur setzen/aktualisieren, wenn mitgeliefert (nie leeren).
+    if teamviewer_id:
+        machine.teamviewer_id = teamviewer_id[:64]
 
     # 4) Werkzeuge UPSERTen
     stored = 0
@@ -1678,6 +1747,7 @@ async def api_upload_spindle_runtimes(
         raise HTTPException(status_code=400, detail="machine_id fehlt")
 
     company = str(data.get("company") or "").strip()
+    teamviewer_id = str(data.get("teamviewer_id") or "").strip()
     spindles = data.get("spindles")
     if not isinstance(spindles, list):
         raise HTTPException(status_code=400, detail="'spindles' muss eine Liste sein")
@@ -1695,6 +1765,9 @@ async def api_upload_spindle_runtimes(
         machine.last_seen = now
         if company:
             machine.company = company
+    # TeamViewer-ID nur setzen/aktualisieren, wenn mitgeliefert (nie leeren).
+    if teamviewer_id:
+        machine.teamviewer_id = teamviewer_id[:64]
 
     # 4) Spindeln UPSERTen + Drehzahl-Zeilen vollständig ersetzen
     spindles_stored = 0

@@ -53,6 +53,9 @@ def _ensure_columns() -> None:
         # Die Tabelle `tool_runtimes` selbst legt create_all() an.
         "ALTER TABLE machines ADD COLUMN IF NOT EXISTS notify_tool_runtime "
         "BOOLEAN NOT NULL DEFAULT FALSE",
+        # TeamViewer-ID je Maschine (admin-pflegbar / optional vom Client gemeldet).
+        "ALTER TABLE machines ADD COLUMN IF NOT EXISTS teamviewer_id "
+        "VARCHAR(64) NOT NULL DEFAULT ''",
     ]
     with engine.begin() as conn:
         for stmt in statements:

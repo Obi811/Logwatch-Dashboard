@@ -7,6 +7,34 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
+### Hinzugefügt
+- **TeamViewer-ID je Maschine:** Neues Feld `teamviewer_id` am Modell `Machine`
+  (maschinenweit, getrennt von der je Hardware gemeldeten TeamViewer-ID im
+  Fingerprint). Additiv per Mini-Migration in `init_db.py`
+  (`ALTER TABLE machines ADD COLUMN IF NOT EXISTS teamviewer_id`) – bestehende
+  Daten bleiben erhalten. Das Feld nimmt wahlweise die feste TeamViewer-Geräte-ID
+  oder eine QuickConnect-Session-ID auf (freier Text, max. 64 Zeichen).
+- **Anzeige der TeamViewer-ID bei jeder Maschine:** in der Maschinenliste
+  (`/machines`, neue Spalte) und auf der Maschinen-Detailseite (`/machines/{id}`).
+  Nicht gesetzt wird als „—" angezeigt.
+- **Admin kann die TeamViewer-ID pro Maschine pflegen:** neues Formular auf der
+  Detailseite + Handler `POST /machines/{id}/teamviewer-id` (nur Admin). Leer
+  speichern entfernt die ID.
+- **Kundensuche (Techniker):** Suchfeld auf `/customers` mit Query-Parameter `q`
+  (case-insensitive Teilstring über Name, E-Mail und Ansprechpartner).
+- **Kunden-Detailseite `GET /customers/{id}`** (nur Admin): zeigt die Stammdaten
+  des Kunden und alle seine Maschinen – jeweils mit Link zur Maschinen-Detailseite
+  (inkl. TeamViewer-ID). Kundenname und Maschinenzahl in der Kundenliste verlinken
+  nun auf diese Seite.
+### Geändert
+- **Upload-API meldet optional die TeamViewer-ID:** Die Endpunkte
+  `POST /api/v1/reports`, `POST /api/v1/tool-runtimes` und
+  `POST /api/v1/spindle-runtimes` nehmen jetzt ein optionales Feld `teamviewer_id`
+  entgegen und speichern es an der zugehörigen Maschine. Es wird **nur gesetzt,
+  wenn mitgeliefert** – ein leerer Wert überschreibt eine vorhandene ID nie. Keine
+  Breaking Changes an bestehenden Feldern; Token-Auth (`X-Upload-Token`)
+  unverändert. Die REST-Schemas `MachineSummary`/`MachineDetail` enthalten das Feld
+  `teamviewer_id`.
 
 ## [0.4.0] – 2026-12-10
 ### Hinzugefügt
