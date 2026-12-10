@@ -37,6 +37,32 @@ class Settings:
             os.environ.get("SESSION_COOKIE_SECURE", "0").strip().lower()
             in ("1", "true", "yes", "on")
         )
+        # SameSite-Attribut für das Session-Cookie (CSRF-Abschwächung).
+        # Erlaubt: "lax" (Standard), "strict", "none". Ungültige Werte -> "lax".
+        samesite = os.environ.get("SESSION_COOKIE_SAMESITE", "lax").strip().lower()
+        if samesite not in ("lax", "strict", "none"):
+            samesite = "lax"
+        self.session_cookie_samesite = samesite
+
+        # Login-Härtung: Brute-Force-/Rate-Limit-Schutz. LOGIN_MAX_ATTEMPTS = 0
+        # deaktiviert die Sperre (bisheriges Verhalten). Standard: 5 Fehlversuche,
+        # danach 300 s Sperre – je Kombination aus IP und Benutzername.
+        try:
+            self.login_max_attempts = int(
+                os.environ.get("LOGIN_MAX_ATTEMPTS", "5") or "5")
+        except (ValueError, TypeError):
+            self.login_max_attempts = 5
+        if self.login_max_attempts < 0:
+            self.login_max_attempts = 0
+        try:
+            self.login_lockout_seconds = int(
+                os.environ.get("LOGIN_LOCKOUT_SECONDS", "300") or "300")
+        except (ValueError, TypeError):
+            self.login_lockout_seconds = 300
+        if self.login_lockout_seconds < 0:
+            self.login_lockout_seconds = 0
+        # Optionales einfaches Login-Audit-Log (Dateipfad). Leer = aus.
+        self.login_audit_log = os.environ.get("LOGIN_AUDIT_LOG", "").strip()
         # Erlaubte CORS-Origins für die App-/REST-API (komma-separiert).
         # Default "*" erlaubt am Anfang jeden Ursprung; später eng setzen
         # (z.B. "https://app.example.com,https://admin.example.com").

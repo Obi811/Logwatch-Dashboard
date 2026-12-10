@@ -8,6 +8,18 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 
 ## [Unveröffentlicht]
 ### Hinzugefügt
+- **DSGVO – Login-Härtung (Sicherheit der Verarbeitung, Art. 32):** Neues Modul
+  `app/login_guard.py` mit einem prozessinternen **Brute-Force-/Rate-Limit-Schutz**
+  (`LoginRateLimiter`): Nach `LOGIN_MAX_ATTEMPTS` Fehlversuchen (Standard `5`, je
+  Kombination aus Client-IP und Benutzername) wird der Login für
+  `LOGIN_LOCKOUT_SECONDS` (Standard `300`) gesperrt – der Endpoint antwortet dann
+  mit HTTP `429` und `Retry-After`-Header. `LOGIN_MAX_ATTEMPTS=0` deaktiviert die
+  Sperre (bisheriges Verhalten). Das **Session-Cookie** erhält nun ein
+  konfigurierbares `SameSite`-Attribut (`SESSION_COOKIE_SAMESITE`, Standard `lax`,
+  erlaubt `lax`/`strict`/`none`) zur CSRF-Abschwächung. Zusätzlich ein optionales
+  einfaches **Login-Audit-Log** (`LOGIN_AUDIT_LOG`, Dateipfad; leer = aus), das
+  erfolgreiche und fehlgeschlagene Login-Versuche protokolliert. Bestehende
+  Authentifizierung bleibt unverändert; alles testabgedeckt.
 - **DSGVO – Log-/Daten-Anonymisierung (Datenminimierung, Art. 5):** Neues Modul
   `app/anonymize.py` mit konfigurierbaren Funktionen zum **Anonymisieren**
   (Windows-Benutzernamen/-Pfade, IP-Adressen, E-Mail-Adressen in Freitext) und

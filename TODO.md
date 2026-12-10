@@ -13,7 +13,6 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 - [ ] E-Mail-Versand im Windows-Client entfernen (Zentralisierung im Dashboard), sobald der Dashboard-SMTP-Versand live verifiziert ist
 - [ ] Mehrere E-Mail-Empfänger pro Kunde (aktuell genau eine Adresse je Kunde)
 - [ ] Client-seitige Fehlererkennung deaktivieren (Client überträgt nur noch ins Dashboard; die Erkennung/Benachrichtigung läuft jetzt zentral über den Fehlercode-Katalog)
-- [ ] DSGVO: Login-Härtung – Brute-Force-/Rate-Limit-Schutz, `SameSite`-Cookie-Attribut, optionales Audit-Log
 - [ ] DSGVO: Datenschutzerklärung + Impressum unter `logwatch.obitron.de` veröffentlichen
 
 ## 💡 Ideen / Verbesserungen
@@ -54,6 +53,7 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 - [x] Sicherheits-Audit der Abhängigkeiten per `pip-audit` (CI-Workflow `Security-Audit`)
 - [x] Automatisierte Doku-Pflege: Release-Skript `scripts/release.py`
 - [x] Benutzerverwaltung im UI (Konten anlegen, Passwort ändern, löschen) unter `/users`
+- [x] DSGVO: Login-Härtung – prozessinterner Brute-Force-/Rate-Limit-Schutz (`LOGIN_MAX_ATTEMPTS`/`LOGIN_LOCKOUT_SECONDS`, HTTP 429 + `Retry-After`), `SameSite`-Cookie-Attribut (`SESSION_COOKIE_SAMESITE`) und optionales Login-Audit-Log (`LOGIN_AUDIT_LOG`) in `app/login_guard.py` – siehe `dsgvo/tom.md`
 - [x] DSGVO: Log-/Daten-Anonymisierung – Freitext-Bereinigung (Benutzernamen/Pfade, IP, E-Mail) + Pseudonymisierung von Hostnamen, konfigurierbar per `ANONYMIZE_ON_IMPORT` sowie Bulk-Kommando `python -m app.anonymize_reports` (`app/anonymize.py`)
 - [x] DSGVO: Datenexport je Kunde/Maschine (Auskunft/Portabilität) als JSON/CSV (`GET /customers/{id}/export(.csv)`, `GET /machines/{id}/export`, `app/export_data.py`) – siehe `dsgvo/betroffenenrechte.md`
 - [x] DSGVO: vollständige (harte) Kundenlöschung inkl. Maschinen, Berichte, Kommentare, Fingerprints und Logdateien (`POST /customers/{id}/delete-hard`, `app/deletion.py`, getrennter Button mit Bestätigung) – bisheriges `SET-NULL`-Verhalten bleibt Standard
