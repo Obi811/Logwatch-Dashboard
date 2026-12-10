@@ -7,6 +7,8 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
+
+## [0.4.0] – 2026-12-10
 ### Hinzugefügt
 - **Spindel-Laufzeiten (CNC):** Neue Tabellen `spindle_runtimes` (Modell
   `SpindleRuntime`) und `spindle_speed_runtimes` (Modell `SpindleSpeedRuntime`).
@@ -426,7 +428,8 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 - „Laufzeiten/Uptime“ sind noch nicht umgesetzt; das Datenmodell erfasst bereits
   die nötigen Zeitstempel, damit das später ohne Schemabruch ergänzbar ist.
 
-[Unveröffentlicht]: https://github.com/Obi811/Logwatch-Dashboard/compare/v0.3.0...HEAD
+[Unveröffentlicht]: https://github.com/Obi811/Logwatch-Dashboard/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Obi811/Logwatch-Dashboard/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Obi811/Logwatch-Dashboard/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Obi811/Logwatch-Dashboard/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Obi811/Logwatch-Dashboard/releases/tag/v0.1.0
