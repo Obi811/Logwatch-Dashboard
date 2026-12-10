@@ -32,6 +32,7 @@ from .auth import (
 from .api import router as api_router
 from .crypto import encrypt
 from .db import SessionLocal, get_db
+from .deletion import hard_delete_customer
 from . import mailer
 from .models import (
     DIGEST_INTERVALS, DIGEST_NONE, ROLE_ADMIN, ROLE_KUNDE, ROLE_USER, ROLES,
@@ -912,6 +913,31 @@ def customers_delete(customer_id: int, request: Request,
     db.delete(customer)
     db.commit()
     flash(request, f"Kunde „{name}“ wurde gelöscht.", "success")
+    return RedirectResponse("/customers", status_code=303)
+
+
+@app.post("/customers/{customer_id}/delete-hard")
+def customers_delete_hard(customer_id: int, request: Request,
+                          admin: User = Depends(require_admin),
+                          db: Session = Depends(get_db)):
+    """Vollständige (harte) Kundenlöschung für das DSGVO-Löschkonzept (Art. 17).
+
+    Löscht den Kunden inkl. seiner Maschinen, Fehlerberichte, Kommentare,
+    Hardware-Fingerprints und der Logdateien auf der Platte. Kunden-Logins
+    werden nur entkoppelt (nicht gelöscht). Dies ist eine bewusste Admin-Aktion,
+    getrennt von der Standardlöschung (SET NULL).
+    """
+    customer = db.get(Customer, customer_id)
+    if customer is None:
+        raise HTTPException(status_code=404, detail="Kunde nicht gefunden")
+    name = customer.name
+    result = hard_delete_customer(db, customer)
+    flash(request,
+          f"Kunde „{name}“ wurde vollständig gelöscht "
+          f"({result['machines_deleted']} Maschine(n), "
+          f"{result['reports_deleted']} Bericht(e), "
+          f"{result['logfiles_deleted']} Logdatei(en)).",
+          "success")
     return RedirectResponse("/customers", status_code=303)
 
 

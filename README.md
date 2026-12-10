@@ -144,6 +144,15 @@ Ein Kunde bündelt Maschinen und ist Empfänger der E-Mail-Benachrichtigungen:
   und in welchem **Intervall** ein Sammelbericht kommt (keiner / wöchentlich /
   monatlich). Beim Löschen eines Kunden bleiben seine Maschinen erhalten und
   fallen auf „intern" (ohne Kunde) zurück.
+- **Vollständig löschen (DSGVO, Art. 17):** Zusätzlich zum normalen „Löschen"
+  gibt es den getrennten Button **„Vollständig löschen"**. Er entfernt den Kunden
+  **mitsamt** seinen Maschinen und deren Fehlerberichten, Kommentaren,
+  Hardware-Fingerprints und den Logdateien auf der Platte – gedacht als bewusste
+  Umsetzung des „Rechts auf Löschung". Diese Aktion ist unwiderruflich und durch
+  eine deutliche Sicherheitsabfrage geschützt. Kunden-Login-Konten werden dabei
+  nur entkoppelt (nicht gelöscht) und können separat unter `/users` entfernt
+  werden. Das normale „Löschen" (Maschinen bleiben als „intern" erhalten) bleibt
+  der Standard.
 - **Maschinen zuordnen:** Jede Maschine kann genau einem Kunden zugeordnet werden
   (Dropdown). Maschinen ohne Zuordnung gelten als **intern** und lösen keine
   Kundenmails aus.

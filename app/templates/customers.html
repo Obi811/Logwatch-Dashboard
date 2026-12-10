@@ -108,6 +108,10 @@ für einen Kunden wird in der <a href="/users">Benutzerverwaltung</a> über die 
                 onsubmit="return confirm('Kunde „{{ row.c.name }}“ wirklich löschen? Maschinen werden intern.');">
             <button type="submit" class="btn small danger">Löschen</button>
           </form>
+          <form class="inline" method="post" action="/customers/{{ row.c.id }}/delete-hard"
+                onsubmit="return confirm('ACHTUNG: Kunde „{{ row.c.name }}“ VOLLSTÄNDIG löschen?\n\nDabei werden auch alle Maschinen, Fehlerberichte, Kommentare, Fingerprints und Logdateien dieses Kunden unwiderruflich entfernt. Dies kann nicht rückgängig gemacht werden.');">
+            <button type="submit" class="btn small danger" title="Vollständige DSGVO-Löschung inkl. Maschinen und Berichten">Vollständig löschen</button>
+          </form>
         </td>
       </tr>
     {% endfor %}
