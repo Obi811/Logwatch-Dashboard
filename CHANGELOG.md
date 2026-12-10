@@ -8,6 +8,17 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 
 ## [Unveröffentlicht]
 ### Hinzugefügt
+- **DSGVO – Automatische Löschung alter Fehlerberichte (Aufbewahrungsfrist):**
+  Neue konfigurierbare Aufbewahrungsdauer über die Umgebungsvariable
+  `ERROR_REPORT_RETENTION_DAYS` (Standard `0` = unbegrenzt/deaktiviert → das
+  bisherige Verhalten bleibt unverändert). Werte > 0 aktivieren die Löschung von
+  Fehlerberichten, die älter als die Frist sind, inklusive der zugehörigen
+  Logdateien auf der Platte und der verknüpften Kommentare. Als Alter gilt der
+  Eingangszeitpunkt (`received_at`). Umgesetzt in `app/retention.py`
+  (Löschlogik, testbar) und als cron-/timer-fähiges Kommando
+  `python -m app.purge_reports` (`--dry-run`, `--days N`). Mitgeliefert:
+  systemd-Units `deploy/logwatch-retention.service` + `.timer` (täglich 03:30).
+  Setzt den im Löschkonzept (`dsgvo/loeschkonzept.md`) als offen markierten Punkt um.
 - **DSGVO-Dokumentation (`dsgvo/`):** neuer Unterordner mit deutschsprachigen
   Vorlagen/Arbeitshilfen zum Datenschutz – ausdrücklich **keine Rechtsberatung**
   (Hinweis in jeder Datei). Enthält: Inventar der verarbeiteten personenbezogenen

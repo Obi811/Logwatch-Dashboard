@@ -253,6 +253,46 @@ das Skript selbst je Kunde – der Timer darf ruhig täglich laufen.
 0 6 * * * cd /pfad/zum/logwatch-dashboard && /pfad/zum/logwatch-dashboard/venv/bin/python -m app.send_digests >> logs/digests.log 2>&1
 ```
 
+## Automatische Löschung alter Fehlerberichte (DSGVO)
+
+Zur Umsetzung des Löschkonzepts (`dsgvo/loeschkonzept.md`, Art. 5/17 DSGVO)
+können Fehlerberichte nach einer **Aufbewahrungsfrist** automatisch gelöscht
+werden. Gesteuert wird das über die Umgebungsvariable
+`ERROR_REPORT_RETENTION_DAYS`:
+
+- **`0` (Standard)** = unbegrenzt / deaktiviert – es wird **nichts** gelöscht
+  (bisheriges Verhalten).
+- **> 0** = Fehlerberichte, deren Eingang (`received_at`) älter als die Frist ist,
+  werden gelöscht – inklusive der zugehörigen **Logdatei** auf der Platte und der
+  verknüpften **Kommentare**.
+
+Das Kommando (idempotent, gefahrlos mehrfach ausführbar):
+
+```bash
+python -m app.purge_reports            # nutzt ERROR_REPORT_RETENTION_DAYS
+python -m app.purge_reports --dry-run  # nur anzeigen, nichts löschen
+python -m app.purge_reports --days 365 # Frist für diesen Lauf überschreiben
+```
+
+**Variante A – systemd-Timer (auf diesem Server, empfohlen):**
+
+```bash
+sudo ln -sf $PWD/deploy/logwatch-retention.service /etc/systemd/system/logwatch-retention.service
+sudo ln -sf $PWD/deploy/logwatch-retention.timer   /etc/systemd/system/logwatch-retention.timer
+sudo systemctl daemon-reload && sudo systemctl enable --now logwatch-retention.timer
+systemctl list-timers | grep logwatch            # nächste Fälligkeit prüfen
+journalctl -u logwatch-retention.service -n 50   # letzten Lauf ansehen
+```
+
+Der Timer läuft täglich um 03:30 Uhr; gelöscht wird nur, wenn
+`ERROR_REPORT_RETENTION_DAYS > 0` gesetzt ist.
+
+**Variante B – Cron (z.B. auf einem klassischen Webspace):**
+
+```cron
+30 3 * * * cd /pfad/zum/logwatch-dashboard && /pfad/zum/logwatch-dashboard/venv/bin/python -m app.purge_reports >> logs/retention.log 2>&1
+```
+
 ## Projektstruktur
 
 ```
@@ -309,6 +349,7 @@ Siehe `.env.example`. Die echte `.env` wird **nicht** eingecheckt.
 | `ALLOWED_HOSTS` | (optional) Erlaubte Host-Header (Schutz gegen Host-Header-Spoofing), komma-separiert. Standard `*` (alle). Produktiv eng setzen, z.B. `logwatch.obitron.de,www.logwatch.obitron.de`. |
 | `SESSION_COOKIE_SECURE` | (optional) Session-Cookie nur über HTTPS senden (`1`/`0`, Standard `0`). Hinter HTTPS (cPanel/Produktiv) auf `1` setzen. HTTPS wird über die Proxy-Header (`X-Forwarded-Proto`) erkannt. |
 | `UPLOAD_DIR` | (optional) Verzeichnis für Logdateien (Standard `data/uploads`). |
+| `ERROR_REPORT_RETENTION_DAYS` | (optional) Aufbewahrungsfrist für Fehlerberichte in Tagen (DSGVO-Löschkonzept). Standard `0` = **unbegrenzt/deaktiviert** (es wird nichts automatisch gelöscht). Werte > 0 aktivieren die automatische Löschung von Fehlerberichten (samt Logdateien und Kommentaren), die älter als die Frist sind. Siehe Abschnitt „Automatische Löschung alter Fehlerberichte". |
 | `GITHUB_PAT` | (optional) GitHub-Token für den Update-Hinweis. Nur nötig, wenn das Dashboard-Repo **privat** ist. Wird nie geloggt. |
 | `UPDATE_CHECK_ENABLED` | (optional) Update-Hinweis an/aus (Standard `1`). Auf `0` setzen, um die GitHub-Abfrage abzuschalten. |
 | `API_CORS_ORIGINS` | (optional) Erlaubte Ursprünge (Origins) für die App-/REST-API, komma-separiert. Standard `*` (jeder Ursprung). Für den Produktivbetrieb eng setzen, z.B. `https://app.example.com,https://admin.example.com`. |

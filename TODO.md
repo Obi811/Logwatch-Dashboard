@@ -13,7 +13,6 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 - [ ] E-Mail-Versand im Windows-Client entfernen (Zentralisierung im Dashboard), sobald der Dashboard-SMTP-Versand live verifiziert ist
 - [ ] Mehrere E-Mail-Empfänger pro Kunde (aktuell genau eine Adresse je Kunde)
 - [ ] Client-seitige Fehlererkennung deaktivieren (Client überträgt nur noch ins Dashboard; die Erkennung/Benachrichtigung läuft jetzt zentral über den Fehlercode-Katalog)
-- [ ] DSGVO: automatische Löschung alter Fehlerberichte/Logdateien nach Frist (Kommando + Cron/Timer analog Digest) – siehe `dsgvo/loeschkonzept.md`
 - [ ] DSGVO: vollständige Kundenlöschung inkl. Maschinen, Berichte, Logdateien (statt nur `SET NULL`); verwaiste Daten bereinigen
 - [ ] DSGVO: Datenexport je Person/Kunde (Auskunft/Portabilität, JSON/CSV) – siehe `dsgvo/betroffenenrechte.md`
 - [ ] DSGVO: Datenminimierung beim Logimport – Windows-Benutzernamen/Pfade in `log_path`/`error_lines` anonymisieren
@@ -58,6 +57,7 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 - [x] Sicherheits-Audit der Abhängigkeiten per `pip-audit` (CI-Workflow `Security-Audit`)
 - [x] Automatisierte Doku-Pflege: Release-Skript `scripts/release.py`
 - [x] Benutzerverwaltung im UI (Konten anlegen, Passwort ändern, löschen) unter `/users`
+- [x] DSGVO: automatische Löschung alter Fehlerberichte/Logdateien nach Frist (`ERROR_REPORT_RETENTION_DAYS`, `app/retention.py`, Kommando `python -m app.purge_reports`, systemd-Units `logwatch-retention.service`/`.timer`) – siehe `dsgvo/loeschkonzept.md`
 - [x] Versions-/Update-Hinweis (GitHub-Release-Prüfung, Variante 1)
 - [x] App-Unterstützung / REST-API (`/api/v1`): token-authentifizierte JSON-API (Login, me, overview, machines, warnings+acknowledge, reports), CORS, Swagger-Doku unter `/docs`
 - [x] Kommentarfunktion für Meldungen (Web-UI + REST-API): anlegen/löschen, nur Autor oder Admin darf löschen, leere Kommentare abgelehnt
