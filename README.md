@@ -696,6 +696,61 @@ einem Upload mit Überschreitung **eine** Sammel-Mail (alle betroffenen Werkzeug
 die E-Mail-Adresse des Kunden. Der Versand ist „best effort" und bricht den Upload
 nie ab.
 
+## Spindel-Laufzeiten (CNC)
+
+Analog zu den Werkzeug-Laufzeiten kann der Client die **Spindel-Laufzeiten** einer
+Maschine übertragen (Quelle: `Spindle.LOG`). Je Maschine und Spindel-Nummer
+(`spindle_no`) wird genau eine Zeile gehalten – jeder Upload aktualisiert sie per
+**UPSERT**. Zusätzlich wird je Spindel die Aufschlüsselung nach **Drehzahl**
+(`speed_label`, z. B. `6000` min⁻¹ oder `Unknown`) geführt; diese Zeilen werden bei
+jedem Upload vollständig ersetzt (voller Datei-Upload je Mal). Alle Zeiten werden in
+**Sekunden** gespeichert; die Anzeige formatiert sie wieder nach `HH:MM:SS`. Die
+Umrechnung der LOG-Werte (`HH:MM:SS` → Sekunden) übernimmt der Client.
+
+```
+POST {base_url}/api/v1/spindle-runtimes
+Header:  X-Upload-Token: <UPLOAD_TOKEN>         (gleiches Token wie der Report-Upload)
+Body:    application/json
+```
+
+Body-JSON:
+
+| Feld | Typ | Beschreibung |
+|---|---|---|
+| `machine_id` | string (Pflicht) | Maschinen-ID (wie beim Report-Upload). |
+| `company` | string | Firma/Kunde (wird an der Maschine gespeichert). |
+| `spindles` | object[] (Pflicht) | Liste der Spindeln (siehe unten). |
+
+Je Eintrag in `spindles`:
+
+| Feld | Typ | Beschreibung |
+|---|---|---|
+| `spindle_no` | int (Pflicht) | Spindel-Nummer (LOG-Abschnitt `WorkTime_Spindle_N`). |
+| `total_runtime_s` | int | Gesamtlaufzeit der Spindel in Sekunden. |
+| `speeds` | object[] | Drehzahl-Aufschlüsselung (siehe unten). |
+
+Je Eintrag in `speeds`:
+
+| Feld | Typ | Beschreibung |
+|---|---|---|
+| `label` | string (Pflicht) | Drehzahl-Bezeichnung (`6000` → `6000 min⁻¹`, `Unknown` → `Unbekannt`). |
+| `runtime_s` | int | Laufzeit bei dieser Drehzahl in Sekunden. |
+
+**Antwort:** `201 Created`,
+`{"status":"ok","spindles_stored":<int>,"speeds_stored":<int>}`.
+
+**Fehler:** `401` (Token fehlt/falsch), `400` (ungültiges JSON, fehlende
+`machine_id`, `spindles` keine Liste).
+
+Es gibt **keine Überschreitungslogik, kein Limit und keine E-Mail-Benachrichtigung** –
+eine Spindel hat kein Laufzeit-Maximum.
+
+**Anzeige:** Auf der Maschinen-Detailseite (`/machines/{id}`) zeigt der Abschnitt
+**„Spindel-Laufzeiten"** je Spindel die Gesamtlaufzeit (`HH:MM:SS`) und den Zeitpunkt
+der letzten Aktualisierung, darunter eine nach Laufzeit absteigend sortierte Tabelle
+der Drehzahl-Aufschlüsselung mit Drehzahl, Laufzeit (`HH:MM:SS`) und Anteil in %.
+Ohne Daten erscheint „Noch keine Spindel-Laufzeiten empfangen.".
+
 ## Hinweis Kopier-Erkennung
 
 Eine Warnung ist ein **Hinweis**, kein Beweis: legitime Hardware-Wechsel (neue

@@ -8,6 +8,28 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 
 ## [Unveröffentlicht]
 ### Hinzugefügt
+- **Spindel-Laufzeiten (CNC):** Neue Tabellen `spindle_runtimes` (Modell
+  `SpindleRuntime`) und `spindle_speed_runtimes` (Modell `SpindleSpeedRuntime`).
+  `spindle_runtimes` erfasst je Maschine und Spindel-Nummer (aus dem Abschnitt
+  `[WorkTime_Spindle_N]` der `Spindle.LOG`) die Gesamtlaufzeit in Sekunden –
+  Eindeutigkeit über (`machine_id`, `spindle_no`), Uploads aktualisieren sie per
+  **UPSERT**. `spindle_speed_runtimes` speichert die Aufschlüsselung nach
+  Drehzahl (`speed_label`, z.B. `"6000"` oder `"Unknown"`) mit der jeweiligen
+  Laufzeit; die Zeilen einer Spindel werden bei jedem Upload vollständig ersetzt.
+  Typen sind DB-neutral (SQLite/PostgreSQL/MySQL).
+- **Neuer Upload-Endpunkt `POST /api/v1/spindle-runtimes`** (Token-geschützt per
+  `X-Upload-Token`, **KEIN Login** – identisch zum Werkzeug-Upload). Erwartet ein
+  JSON mit `machine_id` und einer Liste `spindles`
+  (`spindle_no`, `total_runtime_s`, `speeds[]` mit `label`/`runtime_s`). Die
+  Maschine wird bei unbekannter `machine_id` automatisch registriert. Antwort ist
+  eine kurze Zusammenfassung (`spindles_stored`, `speeds_stored`). Die Spindel
+  kennt **kein Limit** – daher keine Überschreitungslogik und keine E-Mail.
+- **Anzeige „Spindel-Laufzeiten"** auf der Maschinen-Detailseite
+  (`/machines/{id}`), direkt nach den Werkzeug-Laufzeiten: je Spindel die
+  Gesamtlaufzeit als `HH:MM:SS` und der Zeitpunkt der letzten Aktualisierung,
+  darunter eine nach Laufzeit absteigend sortierte Tabelle der Drehzahlen mit
+  Laufzeit (`HH:MM:SS`) und prozentualem Anteil. Ohne Daten erscheint „Noch keine
+  Spindel-Laufzeiten empfangen.".
 - **Werkzeug-Laufzeiten (CNC):** Neue Tabelle `tool_runtimes` (Modell
   `ToolRuntime`) erfasst je Maschine und Werkzeug-Nummer (Abschnittsindex der
   `ToolProperties.INI`, 0..128) die Ist- und Max-Laufzeit (in Sekunden), den
