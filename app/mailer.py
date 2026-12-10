@@ -475,6 +475,100 @@ def send_error_notification(db: Session, report: ErrorReport) -> bool:
         return False
 
 
+def _fmt_hms(seconds: int | None) -> str:
+    """Formatiert eine Sekundenzahl nach ``HH:MM:SS`` (Stunden können > 24 sein)."""
+    try:
+        total = int(seconds or 0)
+    except (TypeError, ValueError):
+        total = 0
+    if total < 0:
+        total = 0
+    h, rem = divmod(total, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+
+def build_tool_runtime_overrun_html(machine: Machine, overruns: list) -> str:
+    """Rendert eine HTML-Mail zu überschrittenen Werkzeug-Laufzeiten.
+
+    ``overruns`` ist eine Liste von ``ToolRuntime``-Objekten (oder Objekten mit
+    ``tool_no``, ``tool_type``, ``act_runtime_s`` und ``max_runtime_s``).
+    """
+    e = html.escape
+    firma = e(machine.company or "")
+    parts: List[str] = []
+    parts.append(f'<div style="{_STYLE}">')
+    parts.append("<h2>LogWatch – Werkzeug-Laufzeit überschritten</h2>")
+    parts.append("<p>Hallo,</p>")
+    parts.append("<p>für die folgende Maschine haben ein oder mehrere Werkzeuge "
+                 "ihre zulässige Maximal-Laufzeit überschritten:</p>")
+    parts.append(f'<table style="{_TABLE}">')
+    parts.append(f'<tr><th style="{_TH}">Maschine</th>'
+                 f'<td style="{_TD}">{e(machine.machine_id)}</td></tr>')
+    if firma:
+        parts.append(f'<tr><th style="{_TH}">Firma</th>'
+                     f'<td style="{_TD}">{firma}</td></tr>')
+    parts.append("</table>")
+
+    parts.append(f'<table style="{_TABLE}">')
+    parts.append(f'<tr><th style="{_TH}">Werkzeug-Nr.</th>'
+                 f'<th style="{_TH}">Typ</th>'
+                 f'<th style="{_TH}">Laufzeit</th>'
+                 f'<th style="{_TH}">Max-Laufzeit</th></tr>')
+    for t in overruns:
+        typ = "" if getattr(t, "tool_type", None) is None else str(t.tool_type)
+        parts.append(
+            f'<tr><td style="{_TD}">{e(str(t.tool_no))}</td>'
+            f'<td style="{_TD}">{e(typ)}</td>'
+            f'<td style="{_TD}">{_fmt_hms(t.act_runtime_s)}</td>'
+            f'<td style="{_TD}">{_fmt_hms(t.max_runtime_s)}</td></tr>')
+    parts.append("</table>")
+
+    parts.append('<p style="color:#888;font-size:12px;margin-top:24px;">'
+                 "Diese E-Mail wurde automatisch vom LogWatch Dashboard erzeugt.</p>")
+    parts.append("</div>")
+    return "".join(parts)
+
+
+def send_tool_runtime_overrun_notification(db: Session, machine: Machine,
+                                           overruns: list) -> bool:
+    """Best-effort Sammel-Mail bei Werkzeug-Laufzeitüberschreitung(en).
+
+    Bedingungen: die Maschine hat ``notify_tool_runtime=True``, ist einem Kunden
+    mit E-Mail-Adresse zugeordnet und SMTP ist konfiguriert. Es wird GENAU EINE
+    Mail je Upload mit allen betroffenen Werkzeugen versendet (kein Spam pro
+    Werkzeug). Der Empfänger ist – wie bei der Fehler-Benachrichtigung – die
+    E-Mail-Adresse des zugeordneten Kunden.
+
+    Wirft NIE eine Exception (der Upload darf dadurch nicht fehlschlagen).
+    """
+    try:
+        if not overruns:
+            return False
+        if not getattr(machine, "notify_tool_runtime", False):
+            return False
+        if machine.customer_id is None:
+            return False
+        customer = db.get(Customer, machine.customer_id)
+        if customer is None or not (customer.email or "").strip():
+            return False
+        config = get_smtp_config(db)
+        if not config.is_configured:
+            logger.info("Laufzeit-Mail übersprungen: keine SMTP-Konfiguration.")
+            return False
+        subject = f"LogWatch: Werkzeug-Laufzeit überschritten – {machine.machine_id}"
+        ok, err = send_mail(config, customer.email, subject,
+                            build_tool_runtime_overrun_html(machine, overruns))
+        if not ok:
+            logger.warning("Laufzeit-Mail an Kunde %s fehlgeschlagen: %s",
+                           customer.id, err)
+        return ok
+    except Exception as exc:  # noqa: BLE001 – Upload niemals stören
+        logger.warning("Laufzeit-Mail-Hook mit Fehler übersprungen: %s: %s",
+                       type(exc).__name__, exc)
+        return False
+
+
 def send_customer_digest(db: Session, customer: Customer, *, dry_run: bool = False,
                          now: Optional[datetime] = None) -> dict:
     """Erzeugt (und versendet, außer bei ``dry_run``) den Sammelbericht eines Kunden.

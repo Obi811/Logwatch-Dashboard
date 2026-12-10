@@ -37,6 +37,8 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 
 ## ✅ Erledigt
 
+- [x] Werkzeug-Laufzeiten (CNC) je Maschine: Tabelle `tool_runtimes` (Modell `ToolRuntime`), Upload-Endpunkt `POST /api/v1/tool-runtimes` (Token, UPSERT je `tool_no`), Anzeige „Werkzeug-Laufzeiten" auf der Maschinen-Detailseite (HH:MM:SS, Auslastung %, ⚠️ bei Überschreitung) sowie optionales Maschinen-Flag `notify_tool_runtime` (Standard aus) für eine E-Mail bei Laufzeitüberschreitung (SMTP, an den zugeordneten Kunden)
+  - Folge-Ideen: Werkzeug-Benachrichtigung ggf. entprellen (nur bei NEUER Überschreitung mailen statt bei jedem Upload); Laufzeiten auch in den Kunden-Digest aufnehmen
 - [x] Release `v0.3.0` geschnürt (DSGVO-Ausbau) – CHANGELOG in Versionsabschnitte `[0.3.0]`/`[0.2.0]` aufgeteilt, Deploy-Archiv `logwatch-dashboard-0.3.0.tar.gz` (VM + cPanel) über die Action „Release-Archiv"
 - [x] DSGVO-Dokumentation als Unterordner `dsgvo/` (deutsch, Vorlagen – keine Rechtsberatung): Datenarten-Inventar, Datenschutzerklärung, VVT (Art. 30), anbieterneutrale Auftragsverarbeitung (Art. 28), TOM (Art. 32), Löschkonzept (Art. 5/17), Betroffenenrechte-Prozess
 - [x] cPanel-/Shared-Hosting-Kompatibilität als Hauptversion (Host Europe „WebHosting Deluxe", MariaDB/MySQL, Passenger/WSGI, Cron) für `logwatch.obitron.de` – datenbank-agnostisch (eine Codebasis für PostgreSQL + MySQL), `passenger_wsgi.py`, `deploy/cpanel/` (Anleitung, `.env.example`, Digest-Cron-Wrapper), `ALLOWED_HOSTS`/Secure-Cookie/Proxy-Header per Env, erweiterter Release-Workflow, Dialekt-Tests

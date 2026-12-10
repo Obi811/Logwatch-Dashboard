@@ -10,8 +10,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from sqlalchemy import (
-    Boolean, String, Text, Integer, DateTime, ForeignKey, Index, UniqueConstraint,
-    func, true, false,
+    Boolean, String, Text, Integer, Float, DateTime, ForeignKey, Index,
+    UniqueConstraint, func, true, false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -158,9 +158,16 @@ class Machine(Base):
         DateTime(timezone=True), nullable=True)
     copy_warning_ack_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
+    # Optional (Standard AUS): Bei Überschreitung einer Werkzeug-Max-Laufzeit
+    # eine E-Mail an den zugeordneten Kunden senden ("kann, nicht muss").
+    notify_tool_runtime: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false())
+
     fingerprints: Mapped[list["HardwareFingerprint"]] = relationship(
         back_populates="machine", cascade="all, delete-orphan")
     reports: Mapped[list["ErrorReport"]] = relationship(
+        back_populates="machine", cascade="all, delete-orphan")
+    tool_runtimes: Mapped[list["ToolRuntime"]] = relationship(
         back_populates="machine", cascade="all, delete-orphan")
 
 
@@ -182,6 +189,57 @@ class HardwareFingerprint(Base):
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     machine: Mapped["Machine"] = relationship(back_populates="fingerprints")
+
+
+class ToolRuntime(Base):
+    """Laufzeit eines CNC-Werkzeugs einer Maschine (aus ``ToolProperties.INI``).
+
+    Je Maschine und Werkzeug-Nummer (``tool_no``, 0..128 aus dem Abschnittsindex
+    der INI) genau EINE Zeile – der Upload aktualisiert sie per UPSERT. Alle
+    Zeiten werden in Sekunden gespeichert (die Anzeige formatiert sie wieder nach
+    ``HH:MM:SS``). ``max_runtime_s = 0`` (oder NULL) bedeutet „kein Limit".
+    """
+    __tablename__ = "tool_runtimes"
+    __table_args__ = (
+        UniqueConstraint("machine_id", "tool_no", name="uq_tool_machine_no"),
+        Index("ix_toolruntime_machine", "machine_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    machine_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("machines.machine_id", ondelete="CASCADE"),
+        nullable=False)
+    # Werkzeug-Nummer (Abschnittsindex der INI, 0..128).
+    tool_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    # INI-Feld "Type" (Werkzeugtyp), optional.
+    tool_type: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Ist-Laufzeit in Sekunden.
+    act_runtime_s: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0")
+    # Zulässige Max-Laufzeit in Sekunden (0/NULL = kein Limit).
+    max_runtime_s: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0")
+    # Durchschnittliche Zeit pro Einheit in Sekunden, optional.
+    avg_time_per_unit_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Durchmesser (INI-Feld "Diameter"), optional.
+    diameter: Mapped[float | None] = mapped_column(Float, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, server_default=func.now(),
+        onupdate=_utcnow)
+
+    machine: Mapped["Machine"] = relationship(back_populates="tool_runtimes")
+
+    @property
+    def is_overrun(self) -> bool:
+        """True, wenn die Ist-Laufzeit die (gesetzte) Max-Laufzeit überschreitet."""
+        return bool(self.max_runtime_s and self.act_runtime_s > self.max_runtime_s)
+
+    @property
+    def usage_percent(self) -> int | None:
+        """Auslastung in Prozent (act/max*100), oder ``None`` ohne Limit."""
+        if not self.max_runtime_s:
+            return None
+        return round(self.act_runtime_s / self.max_runtime_s * 100)
 
 
 class ErrorReport(Base):

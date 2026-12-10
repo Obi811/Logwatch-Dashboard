@@ -65,6 +65,51 @@
 {% else %}
 <p class="muted">Keine Fehlerberichte für diese Maschine.</p>
 {% endif %}
+
+<h2>Werkzeug-Laufzeiten{% if tool_runtimes %} ({{ tool_runtimes|length }}){% endif %}</h2>
+{% if tools_updated_at %}
+<p class="muted">Zuletzt aktualisiert: {{ tools_updated_at.strftime("%d.%m.%Y %H:%M") }}</p>
+{% endif %}
+{% if tool_runtimes %}
+<div class="table-wrap">
+<table class="grid">
+  <thead><tr>
+    <th>Werkzeug-Nr.</th><th>Typ</th><th>Laufzeit</th><th>Max-Laufzeit</th>
+    <th>Auslastung</th><th></th>
+  </tr></thead>
+  <tbody>
+  {% for t in tool_runtimes %}
+    <tr{% if t.is_overrun %} class="row-danger"{% endif %}>
+      <td>{{ t.tool_no }}</td>
+      <td>{{ t.tool_type if t.tool_type is not none else "—" }}</td>
+      <td class="mono">{{ t.act_runtime_s | hms }}</td>
+      <td class="mono">{% if t.max_runtime_s %}{{ t.max_runtime_s | hms }}{% else %}— (kein Limit){% endif %}</td>
+      <td>{% if t.usage_percent is not none %}{{ t.usage_percent }} %{% else %}—{% endif %}</td>
+      <td>{% if t.is_overrun %}<span title="Laufzeit überschritten">⚠️ überschritten</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">Noch keine Laufzeitdaten übertragen.</p>
+{% endif %}
+
+{% if is_admin %}
+<form method="post" action="/machines/{{ machine.machine_id }}/notify-tool-runtime"
+      style="margin-top:12px;">
+  <label>
+    <input type="checkbox" name="notify_tool_runtime" value="1"
+           {% if machine.notify_tool_runtime %}checked{% endif %}>
+    E-Mail-Benachrichtigung bei Laufzeitüberschreitung senden
+  </label>
+  <button class="btn" type="submit">Speichern</button>
+  <p class="muted" style="margin-top:4px;">
+    Optional (Standard aus). Versand erfolgt an den zugeordneten Kunden, sofern
+    SMTP konfiguriert ist.
+  </p>
+</form>
+{% endif %}
 </div>
 </div>
 {% endblock %}

@@ -19,6 +19,7 @@ from app.db import Base, SessionLocal, engine
 from app.models import User  # noqa: F401 – sorgt für Tabellen-Registrierung
 from app.models import ErrorReport, HardwareFingerprint, Machine  # noqa: F401
 from app.models import Comment, Customer, ErrorCode, SmtpSettings  # noqa: F401
+from app.models import ToolRuntime  # noqa: F401 – Tabellen-Registrierung
 from app.settings import get_settings
 
 # Pfad zur aufbereiteten Seed-Datei des Fehlercode-Katalogs (relativ zum Repo-Root).
@@ -47,6 +48,10 @@ def _ensure_columns() -> None:
         # Tabellen idempotent nachziehen (bestehende Zeilen bleiben NULL = "intern").
         "ALTER TABLE machines ADD COLUMN IF NOT EXISTS customer_id INTEGER",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS customer_id INTEGER",
+        # Werkzeug-Laufzeiten: optionale Benachrichtigungs-Flag an der Maschine.
+        # Die Tabelle `tool_runtimes` selbst legt create_all() an.
+        "ALTER TABLE machines ADD COLUMN IF NOT EXISTS notify_tool_runtime "
+        "BOOLEAN NOT NULL DEFAULT FALSE",
     ]
     with engine.begin() as conn:
         for stmt in statements:
