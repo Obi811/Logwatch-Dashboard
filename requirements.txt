@@ -1,8 +1,8 @@
-fastapi>=0.165.2
-uvicorn[standard]>=0.55.0
+fastapi>=0.167.0
+uvicorn[standard]>=0.56.0
 sqlalchemy>=2.1.10
 # PostgreSQL-Treiber (VM-Installation). Bleibt unverändert erhalten.
-psycopg[binary]>=3.3.9
+psycopg[binary]>=3.3.10
 # MySQL/MariaDB-Treiber für die cPanel-/Shared-Hosting-Installation (Host Europe).
 # Reines Python, keine Systembibliotheken nötig -> auf Shared Hosting installierbar.
 PyMySQL>=1.2.4
